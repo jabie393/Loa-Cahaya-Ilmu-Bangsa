@@ -139,10 +139,10 @@
     </div>
 
     <div class="flex flex-col items-center text-center">
-        <h1 class="font-space text-[20pt] font-[1000] leading-none text-black">
+        <h1 class="font-space text-[20pt] font-extrabold leading-normal pb-3 text-black">
             LETTER OF ACCEPTANCE
         </h1>
-        <div class="bg-primary my-2 h-[10px] w-[300px]"></div>
+        <div class="bg-primary mt-2 mb-3 h-[10px] w-[300px]"></div>
         <p class="text-secondary font-space text-[12pt] tracking-[0.3em]">
             NO: {{ $record->created_at->format('Y') }}/CIB{{ sprintf('%03d', $record->journal->id) }}/LOA{{ sprintf('%03d', $record->id) }}
         </p>
@@ -248,10 +248,10 @@
     </div>
               @if(!empty($record->repository_identifier))
 <div class="flex flex-col items-center text-center">
-        <h1 class="font-space text-[20pt] font-[1000] leading-none text-black">
+        <h1 class="font-space text-[20pt] font-extrabold leading-normal pb-3 text-black">
             LETTER OF ACCEPTANCE
         </h1>
-        <div class="bg-primary my-2 h-[10px] w-[300px]"></div>
+        <div class="bg-primary mt-2 mb-3 h-[10px] w-[300px]"></div>
         <p class="text-secondary font-space text-[12pt] tracking-[0.3em]">
             NO: {{ $record->created_at->format('Y') }}/CIB{{ sprintf('%03d', $record->journal->id) }}/LOA{{ sprintf('%03d', $record->id) }}
         </p>
