@@ -429,7 +429,7 @@ class SubmissionsTable
                             if (!$isAdminOrDev || $record->status !== 'Approved' || $record->ojs_status !== 'submitted' || $record->review_status === 'processing') {
                                 return false;
                             }
-                            if (!empty($record->publication_link)) {
+                            if (empty($record->ojs_submission_id) && empty($record->ojs_base_url) && !empty($record->publication_link)) {
                                 $linkHost = parse_url($record->publication_link, PHP_URL_HOST);
                                 $targetHost = parse_url($record->journal?->ojs_base_url ?: config('ojs.base_url'), PHP_URL_HOST);
                                 if ($linkHost && $targetHost && strtolower($linkHost) !== strtolower($targetHost)) {

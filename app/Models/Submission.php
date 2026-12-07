@@ -91,6 +91,8 @@ class Submission extends Model
         'references',
         'manuscript_file',
         'ojs_submission_id',
+        'ojs_base_url',
+        'ojs_journal_path',
         'ojs_username',
         'ojs_password',
         'ojs_status',

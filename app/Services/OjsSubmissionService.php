@@ -2,12 +2,250 @@
 
 namespace App\Services;
 
+use App\Models\Journal;
 use App\Models\Submission;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Schema;
 
 class OjsSubmissionService
 {
+    protected static ?bool $originColumnsExist = null;
+
+    protected static function hasOriginColumns(): bool
+    {
+        if (self::$originColumnsExist === null) {
+            try {
+                self::$originColumnsExist = Schema::hasColumn('submissions', 'ojs_base_url')
+                    && Schema::hasColumn('submissions', 'ojs_journal_path');
+            } catch (\Throwable $e) {
+                self::$originColumnsExist = false;
+            }
+        }
+
+        return self::$originColumnsExist;
+    }
+
+    /**
+     * Extract OJS base URL, journal path, and optional submission ID from an OJS URL
+     * (e.g., https://a.com/index.php/argopuro/article/view/123 or https://a.com/argopuro/workflow/index/123/5).
+     *
+     * @return array{base_url: string, journal_path: ?string, submission_id: ?string}|null
+     */
+    public static function parseOjsOriginFromUrl(?string $url): ?array
+    {
+        if (empty($url)) {
+            return null;
+        }
+
+        $parsed = parse_url(trim($url));
+        if (empty($parsed['scheme']) || empty($parsed['host'])) {
+            return null;
+        }
+
+        $origin = $parsed['scheme'] . '://' . $parsed['host']
+            . (isset($parsed['port']) ? ':' . $parsed['port'] : '');
+
+        $rawPath = trim($parsed['path'] ?? '', '/');
+        $segments = $rawPath !== '' ? explode('/', $rawPath) : [];
+
+        $baseUrl = $origin;
+        $journalPath = null;
+        $submissionId = null;
+
+        $routeMarkers = ['article', 'workflow', 'loa-api', 'authordashboard', 'submission', 'submissions', 'issue'];
+
+        $indexPos = null;
+        foreach ($segments as $i => $seg) {
+            if (strtolower($seg) === 'index.php') {
+                $indexPos = $i;
+                break;
+            }
+        }
+
+        if ($indexPos !== null) {
+            $prefixSegments = array_slice($segments, 0, $indexPos);
+            if (!empty($prefixSegments)) {
+                $baseUrl = $origin . '/' . implode('/', $prefixSegments);
+            }
+
+            $candidatePath = $segments[$indexPos + 1] ?? null;
+            if (!empty($candidatePath) && !in_array(strtolower($candidatePath), $routeMarkers, true)) {
+                $journalPath = $candidatePath;
+            }
+
+            $afterJournal = array_slice($segments, $indexPos + 2);
+            $submissionId = self::extractSubmissionIdFromSegments($afterJournal);
+        } else {
+            $markerPos = null;
+            foreach ($segments as $i => $seg) {
+                if (in_array(strtolower($seg), $routeMarkers, true)) {
+                    $markerPos = $i;
+                    break;
+                }
+            }
+
+            if ($markerPos !== null && $markerPos >= 1) {
+                $journalPath = $segments[$markerPos - 1];
+                $prefixSegments = array_slice($segments, 0, $markerPos - 1);
+                if (!empty($prefixSegments)) {
+                    $baseUrl = $origin . '/' . implode('/', $prefixSegments);
+                }
+
+                $afterJournal = array_slice($segments, $markerPos);
+                $submissionId = self::extractSubmissionIdFromSegments($afterJournal);
+            } elseif (!empty($segments)) {
+                $last = end($segments);
+                if (!empty($last) && !in_array(strtolower($last), $routeMarkers, true)) {
+                    $journalPath = $last;
+                    $prefixSegments = array_slice($segments, 0, -1);
+                    if (!empty($prefixSegments)) {
+                        $baseUrl = $origin . '/' . implode('/', $prefixSegments);
+                    }
+                }
+            }
+        }
+
+        return [
+            'base_url' => rtrim($baseUrl, '/'),
+            'journal_path' => $journalPath,
+            'submission_id' => $submissionId,
+        ];
+    }
+
+    protected static function extractSubmissionIdFromSegments(array $segments): ?string
+    {
+        $count = count($segments);
+        for ($i = 0; $i < $count; $i++) {
+            $seg = strtolower($segments[$i]);
+            if (
+                in_array($seg, ['article', 'workflow', 'authordashboard'], true)
+                && isset($segments[$i + 2])
+                && ctype_digit($segments[$i + 2])
+            ) {
+                return $segments[$i + 2];
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * Resolve the target OJS server, journal path, secret key, and submission ID for a submission.
+     * Prioritizes the submission's pinned origin OJS (saved snapshot or parsed from publication_link)
+     * so follow-up syncs (DOI add-on, Replace PDF, Edit) always update the original OJS instance
+     * instead of creating duplicate submissions on a newly changed journal URL.
+     *
+     * @return array{base_url: string, journal_path: string, secret_key: string, ojs_submission_id: ?string, endpoint_url: string}
+     * @throws \Exception
+     */
+    public function resolveOjsTarget(Submission $submission): array
+    {
+        $journal = $submission->journal;
+        if (!$journal) {
+            throw new \Exception('Journal association not found for this submission.');
+        }
+
+        $parsedLink = self::parseOjsOriginFromUrl($submission->publication_link);
+        $isExistingOnOjs = $submission->ojs_status === 'submitted'
+            || !empty($submission->ojs_submission_id)
+            || !empty($submission->ojs_base_url)
+            || !empty($parsedLink['base_url']);
+
+        // 1. Resolve Base URL: pinned snapshot -> parsed from publication_link -> current journal config
+        $baseUrl = null;
+        if (!empty($submission->ojs_base_url)) {
+            $baseUrl = rtrim($submission->ojs_base_url, '/');
+        } elseif ($isExistingOnOjs && !empty($parsedLink['base_url'])) {
+            $baseUrl = rtrim($parsedLink['base_url'], '/');
+        } else {
+            $baseUrl = rtrim((string) ($journal->ojs_base_url ?: config('ojs.base_url')), '/');
+        }
+
+        if (empty($baseUrl)) {
+            throw new \Exception('OJS Base URL is not configured.');
+        }
+
+        // 2. Resolve Journal Path: pinned snapshot -> parsed from publication_link -> current journal link/slug
+        $journalPath = null;
+        if (!empty($submission->ojs_journal_path)) {
+            $journalPath = trim($submission->ojs_journal_path, '/');
+        } elseif ($isExistingOnOjs && !empty($parsedLink['journal_path'])) {
+            $journalPath = trim($parsedLink['journal_path'], '/');
+        } else {
+            $journalPath = $journal->slug;
+            if (!empty($journal->link)) {
+                $parsedJournalLink = parse_url($journal->link);
+                if (isset($parsedJournalLink['path'])) {
+                    $pathParts = explode('/', trim($parsedJournalLink['path'], '/'));
+                    $lastPart = end($pathParts);
+                    if (!empty($lastPart) && $lastPart !== 'index.php') {
+                        $journalPath = $lastPart;
+                    }
+                }
+            }
+        }
+
+        if (empty($journalPath)) {
+            throw new \Exception('Journal slug/path is not configured.');
+        }
+
+        // 3. Anti-duplicate guard: never send an already-published submission to a different OJS host
+        if ($isExistingOnOjs && !empty($parsedLink['base_url'])) {
+            $originHost = strtolower((string) parse_url($parsedLink['base_url'], PHP_URL_HOST));
+            $targetHost = strtolower((string) parse_url($baseUrl, PHP_URL_HOST));
+            if ($originHost && $targetHost && $originHost !== $targetHost) {
+                throw new \Exception("Sync dibatalkan untuk mencegah duplikasi: target OJS ({$targetHost}) berbeda dengan OJS asal naskah ({$originHost}).");
+            }
+        }
+
+        // 4. Resolve OJS Submission ID (fallback to ID extracted from publication_link if column is empty)
+        $ojsSubmissionId = !empty($submission->ojs_submission_id)
+            ? (string) $submission->ojs_submission_id
+            : ($parsedLink['submission_id'] ?? null);
+
+        // 5. Resolve Secret Key matching the target host (falls back to default config('ojs.secret_key'))
+        $targetHost = strtolower((string) parse_url($baseUrl, PHP_URL_HOST));
+        $journalHost = strtolower((string) parse_url($journal->ojs_base_url ?: config('ojs.base_url'), PHP_URL_HOST));
+
+        if ($targetHost && $targetHost === $journalHost) {
+            $secretKey = $journal->ojs_secret_key ?: config('ojs.secret_key');
+        } else {
+            $matchingSecret = null;
+            try {
+                $matchingSecret = Journal::query()
+                    ->whereNotNull('ojs_secret_key')
+                    ->where('ojs_secret_key', '<>', '')
+                    ->get()
+                    ->first(fn ($j) => strtolower((string) parse_url($j->ojs_base_url ?: '', PHP_URL_HOST)) === $targetHost)
+                    ?->ojs_secret_key;
+            } catch (\Throwable $e) {
+                $matchingSecret = null;
+            }
+            $secretKey = $matchingSecret ?: config('ojs.secret_key');
+        }
+
+        if (empty($secretKey)) {
+            throw new \Exception('OJS Secret Key is not configured.');
+        }
+
+        // 6. Build API endpoint URL cleanly without duplicating journalPath or index.php
+        if (str_ends_with(strtolower($baseUrl), '/' . strtolower($journalPath))) {
+            $endpointUrl = "{$baseUrl}/loa-api/submissions";
+        } elseif (!str_contains($baseUrl, 'index.php')) {
+            $endpointUrl = "{$baseUrl}/index.php/{$journalPath}/loa-api/submissions";
+        } else {
+            $endpointUrl = "{$baseUrl}/{$journalPath}/loa-api/submissions";
+        }
+
+        return [
+            'base_url' => $baseUrl,
+            'journal_path' => $journalPath,
+            'secret_key' => $secretKey,
+            'ojs_submission_id' => $ojsSubmissionId,
+            'endpoint_url' => $endpointUrl,
+        ];
+    }
     /**
      * Submit a submission to OJS.
      *
@@ -54,36 +292,12 @@ class OjsSubmissionService
                 ]);
             }
 
-            $journal = $submission->journal;
-            if (!$journal) {
-                throw new \Exception('Journal association not found for this submission.');
-            }
-
-            $baseUrl = rtrim($journal->ojs_base_url ?: config('ojs.base_url'), '/');
-            if (empty($baseUrl)) {
-                throw new \Exception('OJS Base URL is not configured.');
-            }
-
-            $secretKey = $journal->ojs_secret_key ?: config('ojs.secret_key');
-            if (empty($secretKey)) {
-                throw new \Exception('OJS Secret Key is not configured.');
-            }
-
-            $journalPath = $journal->slug;
-            if (!empty($journal->link)) {
-                $parsedUrl = parse_url($journal->link);
-                if (isset($parsedUrl['path'])) {
-                    $pathParts = explode('/', trim($parsedUrl['path'], '/'));
-                    $lastPart = end($pathParts);
-                    if (!empty($lastPart) && $lastPart !== 'index.php') {
-                        $journalPath = $lastPart;
-                    }
-                }
-            }
-
-            if (empty($journalPath)) {
-                throw new \Exception('Journal slug/path is not configured.');
-            }
+            $target = $this->resolveOjsTarget($submission);
+            $baseUrl = $target['base_url'];
+            $secretKey = $target['secret_key'];
+            $journalPath = $target['journal_path'];
+            $resolvedOjsSubmissionId = $target['ojs_submission_id'];
+            $url = $target['endpoint_url'];
 
             // Construct LOA Number & LOA Date
             $loaNumber = sprintf(
@@ -111,13 +325,6 @@ class OjsSubmissionService
                 $pdfUrl .= '?v=' . $version;
             }
 
-            // Build API endpoint URL
-            if (!str_contains($baseUrl, 'index.php')) {
-                $url = "{$baseUrl}/index.php/{$journalPath}/loa-api/submissions";
-            } else {
-                $url = "{$baseUrl}/{$journalPath}/loa-api/submissions";
-            }
-
             // Prepare Payload
             $payload = [
                 'secret' => $secretKey,
@@ -138,12 +345,16 @@ class OjsSubmissionService
                 'authors' => $submission->authors,
                 'doi' => $submission->repository_redirect_url ?? null,
                 'repository_identifier' => $submission->repository_identifier ?? null,
-                'ojs_submission_id' => $submission->ojs_submission_id ?? null,
+                'ojs_submission_id' => $resolvedOjsSubmissionId,
             ];
 
             $payload = $this->sanitizeUtf8($payload);
 
-            Log::info("Sending submission ID: {$submission->id} to OJS URL: {$url}");
+            Log::info("Sending submission ID: {$submission->id} to OJS URL: {$url}", [
+                'ojs_submission_id' => $resolvedOjsSubmissionId,
+                'pinned_ojs_base_url' => $baseUrl,
+                'pinned_ojs_journal_path' => $journalPath,
+            ]);
 
             // Send POST request with 90s timeout to accommodate slow mail sending / file downloads in OJS
             $response = Http::withHeaders([
@@ -163,14 +374,23 @@ class OjsSubmissionService
                 throw new \Exception("OJS API returned failure: {$msg}");
             }
 
-            $ojsSubmissionId = $responseJson['submission_id'] ?? $responseJson['submissionId'] ?? null;
+            $ojsSubmissionId = $responseJson['submission_id'] ?? $responseJson['submissionId'] ?? $resolvedOjsSubmissionId;
             $articleUrl = $responseJson['article_url'] ?? null;
             $resolvedVolume = $responseJson['volume'] ?? null;
 
-            // Generate OJS Workflow Link as fallback if no article_url is returned
+            // Preserve existing publication_link on same host if API doesn't return article_url on update
             $publicationLink = $articleUrl;
+            if (empty($publicationLink) && !empty($submission->publication_link)) {
+                $existingHost = strtolower((string) parse_url($submission->publication_link, PHP_URL_HOST));
+                $currentHost = strtolower((string) parse_url($baseUrl, PHP_URL_HOST));
+                if ($existingHost && $existingHost === $currentHost) {
+                    $publicationLink = $submission->publication_link;
+                }
+            }
             if (empty($publicationLink) && $ojsSubmissionId) {
-                if (!str_contains($baseUrl, 'index.php')) {
+                if (str_ends_with(strtolower($baseUrl), '/' . strtolower($journalPath))) {
+                    $publicationLink = "{$baseUrl}/workflow/index/{$ojsSubmissionId}/5";
+                } elseif (!str_contains($baseUrl, 'index.php')) {
                     $publicationLink = "{$baseUrl}/index.php/{$journalPath}/workflow/index/{$ojsSubmissionId}/5";
                 } else {
                     $publicationLink = "{$baseUrl}/{$journalPath}/workflow/index/{$ojsSubmissionId}/5";
@@ -185,10 +405,8 @@ class OjsSubmissionService
                 ? $responseJson['ojs_password']
                 : $submission->ojs_password;
 
-
-
-            // Update submission tracking status on success
-            $submission->update([
+            // Update submission tracking status on success and pin OJS origin permanently
+            $updateData = [
                 'ojs_status' => 'submitted',
                 'ojs_submission_id' => $ojsSubmissionId,
                 'ojs_synced_at' => now(),
@@ -197,7 +415,14 @@ class OjsSubmissionService
                 'volume' => $submission->volume ?: $resolvedVolume,
                 'ojs_username' => $ojsUsername,
                 'ojs_password' => $ojsPassword,
-            ]);
+            ];
+
+            if (self::hasOriginColumns()) {
+                $updateData['ojs_base_url'] = $submission->ojs_base_url ?: $baseUrl;
+                $updateData['ojs_journal_path'] = $submission->ojs_journal_path ?: $journalPath;
+            }
+
+            $submission->update($updateData);
 
             // Trigger Email sending now that it's successfully pushed/published on OJS
             try {
