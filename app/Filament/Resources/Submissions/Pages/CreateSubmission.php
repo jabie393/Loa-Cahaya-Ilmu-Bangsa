@@ -111,7 +111,9 @@ class CreateSubmission extends CreateRecord
                             ->disk('public')
                             ->directory('manuscripts')
                             ->downloadable()
-                            ->preserveFilenames()
+                            ->getUploadedFileNameForStorageUsing(
+                                fn(\Livewire\Features\SupportFileUploads\TemporaryUploadedFile $file): string => \App\Support\FilenameSanitizer::fromUploadedFile($file)
+                            )
                             ->rules([
                                 function ($get) {
                                     return function (string $attribute, $value, Closure $fail) use ($get) {

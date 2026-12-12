@@ -138,7 +138,9 @@ class PlagiarismCheckResource extends Resource
                             ->required()
                             ->acceptedFileTypes(['application/vnd.openxmlformats-officedocument.wordprocessingml.document', 'application/pdf'])
                             ->directory('plagiarism-checks')
-                            ->preserveFilenames()
+                            ->getUploadedFileNameForStorageUsing(
+                                fn(\Livewire\Features\SupportFileUploads\TemporaryUploadedFile $file): string => \App\Support\FilenameSanitizer::fromUploadedFile($file)
+                            )
                             ->maxSize(10240)
                             ->columnSpanFull(),
 

@@ -61,7 +61,9 @@ class ReplacePdfSubmission extends Page implements HasForms
                     ->acceptedFileTypes(['application/pdf'])
                     ->disk('public')
                     ->directory('temp_replace_pdf')
-                    ->preserveFilenames()
+                    ->getUploadedFileNameForStorageUsing(
+                        fn(\Livewire\Features\SupportFileUploads\TemporaryUploadedFile $file): string => \App\Support\FilenameSanitizer::fromUploadedFile($file)
+                    )
                     ->required()
                     ->uploadingMessage('Uploading file...')
                     ->helperText('Format PDF saja. Pastikan naskah sesuai dengan template jurnal yang ditentukan dan jumlah penulis sama dengan naskah awal.'),
