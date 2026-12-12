@@ -128,6 +128,171 @@ class GeminiReviewService implements AiReviewContract
     }
 
     /**
+     * Lightweight pre-payment header extraction (Page 1 only, ~97-98% fewer tokens).
+     * Extracts ONLY title & author list (for accurate QRIS pricing tier & 30-author limit check)
+     * without generating any review content prior to payment.
+     */
+    public function extractPrePaymentHeader(string $filePath, ?Model $record = null): array
+    {
+        $firstPageText = $this->extractFirstPageText($filePath, $record);
+
+        if (empty(trim($firstPageText))) {
+            throw new Exception("Gagal mengekstrak teks halaman pertama dari dokumen.");
+        }
+
+        // Only send the first ~3500 chars of page 1 (covers title + up to 35+ authors while skipping body & references)
+        $snippet = mb_substr($firstPageText, 0, 3500, 'UTF-8');
+
+        $apiKey = config('services.gemini.review_key');
+        $lightModel = config('services.gemini.light_model', 'gemini-2.5-flash-lite')
+            ?: config('services.gemini.model', 'gemini-2.5-flash');
+
+        if (!empty($apiKey)) {
+            $prompt = "Ekstrak HANYA judul utama artikel dan seluruh daftar nama penulis dari teks halaman pertama naskah ilmiah berikut.\n"
+                . "Aturan:\n"
+                . "1. Perbaiki spasi kata yang menempel akibat ekstraksi PDF.\n"
+                . "2. Jika ada judul dwibahasa/terjemahan, ambil 1 judul utama saja; JANGAN menganggap judul terjemahan sebagai nama penulis.\n"
+                . "3. Ekstrak SEMUA nama penulis dari awal sampai akhir (termasuk jika lebih dari 10 atau 30 penulis). Hapus gelar akademik/keagamaan, angka superskrip footnote (1,2,3), dan simbol (*).\n"
+                . "4. JANGAN ambil teks header/footer/jurnal (Copyright, Publish by, Article History, ISSN, dll) sebagai penulis.\n\n"
+                . "Teks halaman pertama:\n---\n{$snippet}\n---";
+
+            $schema = [
+                'type' => 'OBJECT',
+                'properties' => [
+                    'detected_title' => ['type' => 'STRING', 'nullable' => true],
+                    'detected_authors' => [
+                        'type' => 'ARRAY',
+                        'items' => [
+                            'type' => 'OBJECT',
+                            'properties' => [
+                                'name' => ['type' => 'STRING'],
+                                'institution' => ['type' => 'STRING', 'nullable' => true],
+                            ],
+                            'required' => ['name'],
+                        ],
+                    ],
+                ],
+                'required' => ['detected_title', 'detected_authors'],
+            ];
+
+            $payload = [
+                'contents' => [
+                    [
+                        'parts' => [
+                            ['text' => $prompt],
+                        ],
+                    ],
+                ],
+                'generationConfig' => [
+                    'responseMimeType' => 'application/json',
+                    'responseSchema' => $schema,
+                    'maxOutputTokens' => 1024,
+                ],
+            ];
+
+            try {
+                $response = $this->callGemini($apiKey, $lightModel, $payload, 45);
+                $data = $response->json();
+                $rawContent = $data['candidates'][0]['content']['parts'][0]['text'] ?? null;
+
+                if ($rawContent) {
+                    $decoded = $this->decodeGeminiJson($rawContent);
+                    return $this->sanitizeExtractedResults($decoded, $firstPageText);
+                }
+            } catch (\Throwable $e) {
+                \Illuminate\Support\Facades\Log::warning("Micro-AI header extraction failed, falling back to local PDF heuristic: " . $e->getMessage());
+            }
+        }
+
+        // Local PHP heuristic fallback so payment is never blocked if AI is busy
+        $fallbackAuthors = $this->extractAuthorsFromText($firstPageText);
+        $fallbackTitle = $this->extractFallbackTitleFromSnippet($snippet);
+
+        return [
+            'detected_title' => $fallbackTitle,
+            'detected_authors' => $fallbackAuthors,
+        ];
+    }
+
+    /**
+     * Extract text from ONLY the first page of a PDF (fast & low memory), or first chunk of DOCX.
+     */
+    protected function extractFirstPageText(string $filePath, ?Model $record = null): string
+    {
+        $absolutePath = $this->resolveManuscriptAbsolutePath($filePath, $record);
+        $extension = strtolower(pathinfo($absolutePath, PATHINFO_EXTENSION));
+        $text = '';
+
+        if ($extension === 'pdf') {
+            $parser = new Parser();
+            $pdf = $parser->parseFile($absolutePath);
+            $pages = $pdf->getPages();
+            if (!empty($pages)) {
+                $text = $pages[0]->getText();
+            } else {
+                $text = $pdf->getText();
+            }
+        } elseif ($extension === 'docx') {
+            $text = mb_substr($this->extractTextFromDocx($absolutePath), 0, 4000, 'UTF-8');
+        }
+
+        return mb_convert_encoding($text, 'UTF-8', 'UTF-8');
+    }
+
+    /**
+     * Simple fallback title guess from the first meaningful lines if Micro-AI is temporarily unavailable.
+     */
+    protected function extractFallbackTitleFromSnippet(string $snippet): ?string
+    {
+        $lines = preg_split('/\r\n|\r|\n/', $snippet);
+        foreach ($lines as $line) {
+            $clean = trim(preg_replace('/\s+/', ' ', $line) ?? '');
+            if (mb_strlen($clean) < 15) {
+                continue;
+            }
+            if (preg_match('/^(issn|e-issn|p-issn|vol\.|volume|jurnal|journal|http|www\.|email|e-mail|received|accepted|published|abstract|abstrak)/i', $clean)) {
+                continue;
+            }
+            return mb_substr($clean, 0, 250, 'UTF-8');
+        }
+        return null;
+    }
+
+    /**
+     * Resolve absolute storage path for a manuscript file.
+     */
+    protected function resolveManuscriptAbsolutePath(string $filePath, ?Model $record = null): string
+    {
+        $disk = 'public';
+        $absolutePath = Storage::disk($disk)->path($filePath);
+
+        if (!Storage::disk($disk)->exists($filePath)) {
+            if ($record && $record->id) {
+                $extension = pathinfo($filePath, PATHINFO_EXTENSION);
+                $renamedPath = "manuscripts/file-{$record->id}" . ($extension ? ".{$extension}" : "");
+                if (Storage::disk($disk)->exists($renamedPath)) {
+                    $absolutePath = Storage::disk($disk)->path($renamedPath);
+                    $filePath = $renamedPath;
+                }
+            }
+        }
+
+        if (!file_exists($absolutePath)) {
+            if (file_exists(storage_path('app/public/' . $filePath))) {
+                $absolutePath = storage_path('app/public/' . $filePath);
+            } elseif (Storage::exists($filePath)) {
+                $absolutePath = Storage::path($filePath);
+            }
+        }
+
+        if (!file_exists($absolutePath)) {
+            throw new Exception("File naskah tidak ditemukan pada server: {$filePath}");
+        }
+
+        return $absolutePath;
+    }
+
+    /**
      * Sanitize and normalize extracted metadata (clean double numbering, spacing glitches, author artifacts, etc.)
      */
     public function sanitizeExtractedResults(array $results, string $sourceText = ''): array

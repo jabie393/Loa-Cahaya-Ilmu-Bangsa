@@ -81,6 +81,18 @@
                 @endif
             </div>
         @endif
+        @if ($record->payment_status === 'paid' && $record->status !== 'Approved' && $record->review_status === 'processing')
+            <div
+                class="bg-blue-50 dark:bg-blue-900/20 border-blue-200 dark:border-blue-900/30 flex items-center gap-3 rounded-xl border p-4">
+                <svg class="text-blue-600 dark:text-blue-400 h-6 w-6 shrink-0 animate-spin" fill="none" viewBox="0 0 24 24">
+                    <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+                    <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
+                </svg>
+                <p class="text-blue-900 dark:text-blue-100 text-sm font-medium">
+                    Pembayaran telah lunas! Sistem sedang menjalankan Review AI &amp; Ekstraksi Lengkap, kemudian OJS &amp; LOA akan diterbitkan otomatis.
+                </p>
+            </div>
+        @endif
         @if ($record->payment_status !== 'paid' && $record->status == 'Pending')
             <div
                 class="bg-amber-50 dark:bg-amber-900/20 border-amber-200 dark:border-amber-900/30 flex items-center justify-between gap-3 rounded-xl border p-4">
@@ -109,6 +121,28 @@
         <div class="grid grid-cols-1 gap-6 pb-6 md:grid-cols-5">
             <!-- Review Data Left Column -->
             <div class="space-y-4 md:col-span-3">
+                @if ($record->review_status === 'waiting_payment')
+                    <!-- Menunggu Pembayaran sebelum Full Review -->
+                    <h4 class="text-xs font-bold uppercase tracking-wider text-gray-400 dark:text-gray-500">Hasil Review Naskah</h4>
+                    <div
+                        class="space-y-3 rounded-2xl border border-blue-100 bg-blue-50/50 p-6 shadow-sm ring-1 ring-gray-950/5 dark:border-blue-900/30 dark:bg-blue-950/20">
+                        <div class="flex items-start gap-3">
+                            <div class="rounded-lg bg-blue-100 dark:bg-blue-900/40 p-2 text-blue-600 dark:text-blue-400 shrink-0 mt-0.5">
+                                <svg class="h-6 w-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                        d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path>
+                                </svg>
+                            </div>
+                            <div class="space-y-1">
+                                <h5 class="text-sm font-semibold text-blue-900 dark:text-blue-100">Menunggu Pembayaran</h5>
+                                <p class="text-xs text-blue-800 dark:text-blue-200 leading-relaxed">
+                                    Judul dan daftar penulis telah terdeteksi otomatis. Silakan selesaikan pembayaran QRIS melalui tombol <strong>Proceed to Payment</strong> di atas — setelah pembayaran lunas, sistem akan otomatis menjalankan Review AI, Ekstraksi Lengkap, mengirim email hasil review, lalu menerbitkan LOA &amp; menyinkronkan ke OJS.
+                                </p>
+                            </div>
+                        </div>
+                    </div>
+                @endif
+
                 @if ($record->review_status === 'rejected')
                     <!-- Hasil Review Naskah (Rejected) -->
                     <h4 class="text-xs font-bold uppercase tracking-wider text-rose-500 dark:text-rose-400">Hasil Peninjauan Naskah (Rejected)</h4>
@@ -783,14 +817,20 @@
                     }
 
                     $reviewClass = match ($reviewStatus) {
+                        'waiting_payment' => 'text-blue-700 bg-blue-50 border-blue-200 dark:text-blue-400 dark:bg-blue-950/30 dark:border-blue-800/50',
                         'pending' => 'text-amber-700 bg-amber-50 border-amber-200 dark:text-amber-400 dark:bg-amber-950/30 dark:border-amber-800/50',
                         'processing' => 'text-amber-700 bg-amber-50 border-amber-200 dark:text-amber-400 dark:bg-amber-950/30 dark:border-amber-800/50',
                         'reviewed' => 'text-emerald-700 bg-emerald-50 border-emerald-200 dark:text-emerald-400 dark:bg-emerald-950/30 dark:border-emerald-800/50',
                         'failed' => 'text-red-700 bg-red-50 border-red-200 dark:text-red-400 dark:bg-red-950/30 dark:border-red-800/50',
+                        'rejected' => 'text-rose-700 bg-rose-50 border-rose-200 dark:text-rose-400 dark:bg-rose-950/30 dark:border-rose-800/50',
                         'N/A' => 'text-gray-500 bg-gray-50 border-gray-200 dark:text-gray-400 dark:bg-gray-800/30 dark:border-gray-700/50',
                         default => 'text-gray-700 bg-gray-50 border-gray-200 dark:text-gray-400 dark:bg-gray-800/30 dark:border-gray-700/50'
                     };
-                    $reviewLabel = $reviewStatus === 'N/A' ? 'N/A' : ucfirst($reviewStatus);
+                    $reviewLabel = match ($reviewStatus) {
+                        'waiting_payment' => 'Siap Bayar',
+                        'N/A' => 'N/A',
+                        default => ucfirst($reviewStatus),
+                    };
 
                     // 3. OJS Badge Info
                     $ojsStatus = $record->ojs_status ?? 'Not Sent';

@@ -100,19 +100,18 @@ Setelah cek plagiasi sukses (`completed`), jika naskah memiliki kalimat-kalimat 
 
 ---
 
-## STEP 3 — Pengajuan LOA & Review (Quick Submit)
+## STEP 3 — Pengajuan LOA & Pembayaran (Quick Submit)
 
-Penulis melakukan pengajuan LOA sekaligus memicu proses review naskah secara otomatis melalui fitur:
+Penulis melakukan pengajuan LOA melalui fitur:
 
 - **3. Quick Submit**
 
-Tujuan:
-
-- Mengajukan LOA (Letter of Acceptance) untuk naskah.
-- Mendapatkan review naskah (revisi akademis) dari Tim Reviewer.
-- Sinkronisasi otomatis ke OJS jurnal target setelah pengajuan disetujui (Approved) oleh Admin.
-
-Hasil review naskah dikirim otomatis ke email pengguna setelah proses selesai, dan dapat dilihat pada halaman detail/view pengajuan.
+Alur urutan proses di Quick Submit:
+1. **Upload Naskah PDF** (sudah disesuaikan template jurnal target, pilih opsi DOI, isi email korespondensi).
+2. **Pembayaran QRIS Otomatis** (sistem mendeteksi judul & jumlah penulis dari halaman 1 secara cepat di latar belakang hingga berstatus **Siap Bayar**, sehingga penulis/reseller bisa langsung bayar satuan maupun menambah naskah lain untuk dibayar kolektif/bulk).
+3. **Review & Ekstraksi Artikel Otomatis** (berjalan otomatis setelah pembayaran lunas).
+4. **Email Hasil Review** (dikirim otomatis ke email korespondensi untuk Jurnal Nasional).
+5. **OJS & LOA Terbit + Email Approval** (naskah otomatis disinkronkan ke OJS, LOA + sertifikat terbit, dan dikirim ke email).
 
 ### Ketentuan Unggah File Naskah (Verifikasi Template):
 Saat melakukan pengajuan, penulis **wajib** mengunggah file naskah artikel yang format dan isinya telah disesuaikan sepenuhnya dengan template resmi jurnal target yang dipilih.
@@ -392,30 +391,26 @@ Pengguna meninjau ringkasan data sebelum dikirim.
 
 # I. PROSES SETELAH SUBMISSION LOA DIBUAT
 
-Setelah tombol "Submit" ditekan, alur sistematis berjalan di latar belakang:
+Setelah tombol "Submit" ditekan, alur sistematis berjalan secara berurutan:
 
-1. **Status Draf Awal (`Draft`)**:
-    - Status pengajuan diset secara default menjadi `'Draft'`.
-    - Pada tahap ini, pengajuan **tidak akan terlihat di dashboard Admin** (kecuali draf tersebut dibuat oleh Admin itu sendiri) untuk menjaga kebersihan antrean admin dari pengajuan yang belum siap.
+1. **Deteksi Header Cepat & Siap Bayar (`waiting_payment`)**:
+    - Sistem secara cepat membaca judul dan daftar penulis dari halaman pertama PDF untuk menentukan kategori tarif publikasi (serta memvalidasi batas maksimal 30 penulis).
+    - Status review menjadi `'waiting_payment'` (**Siap Bayar**) di halaman daftar naskah (**Submissions**), sehingga penulis atau reseller bisa langsung klik **Proceed to Payment** (satuan) atau menambah naskah lain untuk dibayar sekaligus secara **kolektif (Bulk QRIS)**.
+    - Pada tahap sebelum bayar, hasil review naskah belum dijalankan.
 
-2. **Proses Ekstraksi & Review Otomatis (1 Call)**:
-    - Sistem otomatis memicu proses di latar belakang.
-    - **Jurnal Internal**: Sistem mengekstrak metadata (Penulis, Judul, Abstrak, Keywords, Referensi) dari PDF sekaligus memberikan umpan balik review naskah (IMRaD). Status review diset `'reviewed'`.
-    - **Jurnal Eksternal** (seperti `pjlsedu.com`, `ijefijournal.com`): Sistem hanya melakukan ekstraksi metadata saja demi hemat token. Analisis review dilewati, dan status review diset `'N/A'`.
-    - **Aturan Overwrite:** Sistem hanya akan mengisi kolom metadata di database jika kolom tersebut kosong atau bernilai default. Jika sebelumnya diisi manual oleh penulis (Toggle aktif), sistem tidak akan menimpanya.
-    - **Fallback:** Jika sistem gagal mengekstrak email/penulis, sistem secara otomatis akan menggunakan nama dan email akun login sebagai cadangan terakhir.
+2. **Pembayaran QRIS Otomatis (`paid`)**:
+    - Penulis memindai/membayar QRIS menggunakan Mobile Banking atau E-Wallet apa saja (bisa satuan maupun kolektif/bulk).
+    - Begitu pembayaran lunas terverifikasi otomatis, status pembayaran berubah menjadi **Lunas (`paid`)** dan sistem otomatis memicu proses **Review & Ekstraksi Lengkap** di latar belakang.
 
-3. **Transisi Status (`Pending` & Verifikasi Pembayaran Otomatis)**:
-    - Begitu proses sukses selesai, status LOA otomatis berubah menjadi `'Pending'`.
-    - Untuk Jurnal Internal, email laporan review dikirim otomatis ke penulis. Jurnal Eksternal tidak mengirim email review.
-    - **Status Pembayaran (`payment_status`)**: Diverifikasi secara instan melalui sistem QRIS payment gateway. Begitu penulis memindai dan membayar QRIS, status pembayaran seketika menjadi Lunas (`paid`) dan naskah langsung diproses tanpa perlu menunggu konfirmasi manual admin.
-    - Jika review gagal, status review akan diubah menjadi `failed`, dan admin/penulis dapat menekan tombol **"Minta Review Lagi"** untuk memicu proses ulang.
+3. **Proses Review & Ekstraksi Lengkap Otomatis**:
+    - **Jurnal Internal (Nasional ISSN)**: Sistem mengekstrak seluruh metadata (Judul, Penulis & Afiliasi, Abstrak, Keywords, Referensi) sekaligus menghasilkan laporan review naskah (IMRaD). Status review menjadi `'reviewed'`, dan **email laporan hasil review** dikirim otomatis ke email korespondensi.
+    - **Jurnal Eksternal** (seperti `pjlsedu.com`, `ijefijournal.com`): Sistem melakukan ekstraksi metadata lengkap dengan status review `'N/A'` tanpa email review pra-OJS.
+    - Jika proses review gagal (`failed`), status pembayaran tetap aman (`paid`) — penulis atau admin cukup menekan tombol **"Minta Review Lagi"** tanpa perlu membayar ulang.
 
-4. **Persetujuan & Sinkronisasi OJS (`Approved`)**:
-    - Begitu Admin menyetujui (`Approved`), admin dapat menentukan pilihan **DOI**:
-        - **Berikan DOI**: Naskah diterbitkan dengan nomor DOI resmi dari Cahaya Ilmu Bangsa (CIB) yang terhubung langsung ke OJS.
-        - **Tanpa DOI**: Naskah diterbitkan tanpa nomor DOI (kolom DOI akan dikosongkan di OJS).
-    - Setelah pilihan disetujui, naskah secara otomatis dikirim dan disinkronkan ke Open Journal System (OJS) target jurnal di background. Penulis menerima email LOA dan dapat mengunduh dokumen LOA, Sertifikat Author (AC), serta Sertifikat Bebas Plagiasi (PFC) di sistem.
+4. **Penerbitan LOA & Sinkronisasi OJS Otomatis (`Approved`)**:
+    - Begitu proses review & ekstraksi selesai, pengajuan otomatis disetujui (`Approved`), nomor DOI resmi dibuat (jika memilih dengan DOI), dan naskah langsung disinkronkan ke Open Journal System (OJS) jurnal target di latar belakang.
+    - Penulis menerima **email LOA / Approval** dan dapat mengunduh dokumen LOA, Sertifikat Author (AC), Sertifikat Bebas Plagiasi (PFC), serta Invoice di sistem.
+    - Apabila sinkronisasi ke OJS gagal (`failed`), penulis atau admin dapat menekan tombol **"Resubmit to OJS"**.
 
 ---
 

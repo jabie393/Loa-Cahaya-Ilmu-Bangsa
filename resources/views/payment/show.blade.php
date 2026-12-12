@@ -238,10 +238,14 @@
                                 </div>
                                 <h3 class="text-xl font-black text-slate-900">Pembayaran Berhasil!</h3>
                                 <p class="text-xs text-slate-500 max-w-xs mx-auto">
-                                    Terima kasih! Pembayaran Anda telah terverifikasi secara otomatis oleh sistem. Naskah Anda kini masuk ke antrean Tim Reviewer.
+                                    Terima kasih! Pembayaran Anda telah terverifikasi. Naskah kini masuk proses Review &amp; Ekstraksi AI, kemudian hasil review, OJS, dan LOA akan terbit otomatis ke email Anda.
                                 </p>
                                 <div class="bg-blue-50 border border-emerald-100 rounded-xl p-3 text-xs text-blue-800">
-                                    Status LOA: <strong class="font-bold text-blue-700 uppercase tracking-wide">Approved (Disetujui)</strong>
+                                    @if ($submission->status === 'Approved')
+                                        Status LOA: <strong class="font-bold text-blue-700 uppercase tracking-wide">Approved (Disetujui)</strong>
+                                    @else
+                                        Status Proses: <strong class="font-bold text-blue-700 uppercase tracking-wide">Lunas — Proses Review &amp; Penerbitan LOA</strong>
+                                    @endif
                                 </div>
                                 <div class="pt-2">
                                     <a href="{{ route('filament.admin.resources.submissions.index') }}" class="w-full inline-flex items-center justify-center gap-2 bg-slate-900 hover:bg-slate-800 text-white font-bold py-3 px-4 rounded-xl text-sm transition-all shadow-md">

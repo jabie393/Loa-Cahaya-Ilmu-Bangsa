@@ -119,10 +119,15 @@ class EditSubmission extends EditRecord
         // Pastikan model di-refresh agar data terbaru dari database sinkron
         $this->record->refresh();
 
-        // Jika file PDF diunggah ulang, jalankan proses ekstraksi di latar belakang
+        // Jika file PDF diunggah ulang:
+        // - Jika sudah bayar: jalankan full review + ekstraksi (otomatis lanjut terbit OJS & LOA)
+        // - Jika belum bayar: cukup jalankan Micro-AI header Hal. 1 (hemat token, hitung ulang jumlah penulis)
         if ($fileChanged) {
-            $this->record->update(['review_status' => 'processing', 'review_error_message' => null]);
-            $this->record->processReviewInBackground();
+            if ($this->record->payment_status === 'paid') {
+                $this->record->processReviewInBackground();
+            } else {
+                $this->record->extractHeaderInBackground();
+            }
         }
 
         // Jika opsi DOI atau file PDF diubah, expire transaksi pending agar QRIS baru menyesuaikan tarif terbaru

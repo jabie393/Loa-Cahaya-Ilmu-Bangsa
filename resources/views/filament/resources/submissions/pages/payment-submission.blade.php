@@ -197,14 +197,16 @@
                                 </div>
                                 <h3 class="text-lg font-black text-gray-900 dark:text-white">Pembayaran Berhasil!</h3>
                                 <p class="text-xs text-gray-500 dark:text-gray-400 max-w-xs mx-auto">
-                                    Pembayaran telah terverifikasi. Pengajuan LOA Anda telah otomatis disetujui oleh
-                                    sistem.
+                                    Pembayaran telah terverifikasi. Naskah Anda kini masuk proses Review &amp; Ekstraksi AI,
+                                    kemudian hasil review, OJS, dan LOA akan terbit otomatis ke email Anda.
                                 </p>
                                 <div
                                     class="bg-blue-50 dark:bg-blue-950/40 border border-blue-200 dark:border-blue-800/60 rounded-xl p-3 text-xs text-blue-800 dark:text-blue-300">
-                                    Status LOA: <strong
-                                        class="font-bold text-blue-700 dark:text-blue-400 uppercase">Approved
-                                        (Disetujui)</strong>
+                                    @if ($record->status === 'Approved')
+                                        Status LOA: <strong class="font-bold text-blue-700 dark:text-blue-400 uppercase">Approved (Disetujui)</strong>
+                                    @else
+                                        Status Proses: <strong class="font-bold text-blue-700 dark:text-blue-400 uppercase">Lunas — Proses Review &amp; Penerbitan LOA</strong>
+                                    @endif
                                 </div>
                                 <div class="pt-2 space-y-2">
                                     <a href="{{ route('public.invoice.preview', ['record' => $record]) }}"
@@ -218,7 +220,7 @@
                                         <span>Download Invoice / Bukti Bayar PDF</span>
                                     </a>
                                     <a href="{{ \App\Filament\Resources\Submissions\SubmissionResource::getUrl('index') }}"
-                                        class="w-full inline-flex items-center justify-center gap-2 bg-slate-100 hover:bg-slate-200 dark:bg-gray-800 dark:hover:bg-gray-700 text-slate-700 dark:text-slate-300 font-bold py-2 px-4 rounded-xl text-xs transition-all">
+                                        class="w-full inline-flex items-center justify-center gap-2 bg-slate-100 hover:bg-slate-200 dark:bg-gray-800 dark:hover:bg-gray-700 text-slate-700 dark:text-slate-300 border border-gray-200 dark:border-gray-700 font-bold py-2 px-4 rounded-xl text-xs transition-all">
                                         <span>Kembali ke Daftar Naskah</span>
                                     </a>
                                 </div>
@@ -547,6 +549,10 @@
                 initPayment() {
                     this.updateCountdown();
                     this.countdownTimer = setInterval(() => this.updateCountdown(), 1000);
+
+                    if (this.isExtracting) {
+                        setTimeout(() => this.checkStatus(true), 2000);
+                    }
 
                     this.pollTimer = setInterval(() => {
                         if (this.status === 'pending' && !this.isExpired) {

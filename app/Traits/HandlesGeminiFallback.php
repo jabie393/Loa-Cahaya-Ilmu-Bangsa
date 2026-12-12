@@ -38,6 +38,11 @@ trait HandlesGeminiFallback
             $models[] = 'gemini-2.5-flash';
             $models[] = 'gemini-2.0-flash';
             $models[] = 'gemini-3.1-flash-lite';
+        } elseif (str_contains($preferredModel, 'lite')) {
+            $models[] = 'gemini-2.5-flash-lite';
+            $models[] = 'gemini-2.0-flash-lite';
+            $models[] = 'gemini-2.5-flash';
+            $models[] = 'gemini-2.0-flash';
         }
 
         // Ensure models are unique and empty values are discarded

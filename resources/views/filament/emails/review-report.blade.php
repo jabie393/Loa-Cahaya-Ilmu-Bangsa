@@ -143,9 +143,16 @@
             </div>
 
             <p style="font-size: 15px; color: #4b5563;">Halo <strong>{{ $review->author_name }}</strong>,</p>
-            <p style="font-size: 14px; color: #4b5563; margin-bottom: 25px;">Terima kasih telah menggunakan layanan
-                penelaahan awal kami. Tim editorial telah selesai melakukan review singkat terhadap naskah Anda untuk
-                memastikan kesesuaian standar sebelum diajukan ke sistem OJS.</p>
+            @if(($review->payment_status ?? null) === 'paid')
+                <p style="font-size: 14px; color: #4b5563; margin-bottom: 25px;">Terima kasih telah menyelesaikan pembayaran
+                    layanan publikasi kami. Tim editorial telah selesai melakukan review dan ekstraksi metadata terhadap
+                    naskah Anda. Penerbitan LOA dan sinkronisasi ke sistem OJS sedang diproses secara otomatis dan akan
+                    dikirimkan melalui email berikutnya.</p>
+            @else
+                <p style="font-size: 14px; color: #4b5563; margin-bottom: 25px;">Terima kasih telah menggunakan layanan
+                    penelaahan awal kami. Tim editorial telah selesai melakukan review singkat terhadap naskah Anda untuk
+                    memastikan kesesuaian standar sebelum diajukan ke sistem OJS.</p>
+            @endif
 
             @if($review->structure_review)
                 <div class="review-section">

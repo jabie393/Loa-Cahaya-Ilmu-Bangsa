@@ -192,11 +192,17 @@ class ReviewSubmission extends Page
                     ->icon('heroicon-m-arrow-path')
                     ->color('warning')
                     ->action(function () {
-                        $this->record->processReviewInBackground();
+                        if ($this->record->payment_status === 'paid') {
+                            $this->record->processReviewInBackground();
+                        } else {
+                            $this->record->extractHeaderInBackground();
+                        }
 
                         Notification::make()
-                            ->title('Proses Review Dimulai Kembali')
-                            ->body('Review naskah Anda sedang diproses di latar belakang.')
+                            ->title('Proses Dimulai Kembali')
+                            ->body($this->record->payment_status === 'paid'
+                                ? 'Review & ekstraksi naskah Anda sedang diproses di latar belakang. Setelah selesai, OJS & LOA akan terbit otomatis.'
+                                : 'Pembacaan data naskah sedang diproses ulang di latar belakang.')
                             ->info()
                             ->send();
 

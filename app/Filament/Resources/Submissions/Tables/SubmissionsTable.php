@@ -61,6 +61,7 @@ class SubmissionsTable
                         }
 
                         $reviewClass = match ($reviewStatus) {
+                            'waiting_payment' => 'text-blue-700 bg-blue-50 border-blue-200 dark:text-blue-400 dark:bg-blue-950/30 dark:border-blue-800/50',
                             'pending' => 'text-amber-700 bg-amber-50 border-amber-200 dark:text-amber-400 dark:bg-amber-950/30 dark:border-amber-800/50',
                             'processing' => 'text-amber-700 bg-amber-50 border-amber-200 dark:text-amber-400 dark:bg-amber-950/30 dark:border-amber-800/50',
                             'reviewed' => 'text-emerald-700 bg-emerald-50 border-emerald-200 dark:text-emerald-400 dark:bg-emerald-950/30 dark:border-emerald-800/50',
@@ -69,7 +70,11 @@ class SubmissionsTable
                             'N/A' => 'text-gray-500 bg-gray-50 border-gray-200 dark:text-gray-400 dark:bg-gray-800/30 dark:border-gray-700/50',
                             default => 'text-gray-700 bg-gray-50 border-gray-200 dark:text-gray-400 dark:bg-gray-800/30 dark:border-gray-700/50'
                         };
-                        $reviewLabel = $reviewStatus === 'N/A' ? 'N/A' : ucfirst($reviewStatus);
+                        $reviewLabel = match ($reviewStatus) {
+                            'waiting_payment' => 'Siap Bayar',
+                            'N/A' => 'N/A',
+                            default => ucfirst($reviewStatus),
+                        };
 
                         // 3. OJS Badge Info
                         $ojsStatus = $record->ojs_status ?? 'Not Sent';
@@ -194,7 +199,7 @@ class SubmissionsTable
                 TextColumn::make('proof_of_payment')
                     ->label('Bukti Pembayaran')
                     ->badge()
-                    ->state(fn(Submission $record): string => ($record->proof_of_payment || $record->status === 'Approved') ? 'Paid' : 'Unpaid')
+                    ->state(fn(Submission $record): string => ($record->payment_status === 'paid' || $record->proof_of_payment || $record->status === 'Approved') ? 'Paid' : 'Unpaid')
                     ->color(fn(string $state): string => $state === 'Paid' ? 'success' : 'danger')
                     ->icon(fn(string $state): string => $state === 'Paid' ? 'heroicon-o-check-circle' : 'heroicon-o-x-circle')
                     ->searchable(),
@@ -293,6 +298,7 @@ class SubmissionsTable
                 SelectFilter::make('review_status')
                     ->label('Status Review')
                     ->options([
+                        'waiting_payment' => 'Siap Bayar',
                         'processing' => 'Processing',
                         'reviewed' => 'Reviewed',
                         'failed' => 'Failed',
@@ -373,7 +379,13 @@ class SubmissionsTable
                         ->color('warning')
                         ->requiresConfirmation()
                         ->visible(fn(Submission $record) => $record->review_status === 'failed' && $record->status !== 'Approved')
-                        ->action(fn(Submission $record) => $record->processReviewInBackground()),
+                        ->action(function (Submission $record) {
+                            if ($record->payment_status === 'paid') {
+                                $record->processReviewInBackground();
+                            } else {
+                                $record->extractHeaderInBackground();
+                            }
+                        }),
                     Action::make('tambah_doi')
                         ->label('Add DOI')
                         ->icon('heroicon-o-plus-circle')
@@ -570,8 +582,8 @@ class SubmissionsTable
                                 $invalidIds = $invalidRecords->pluck('id')->implode(', ');
                                 Notification::make()
                                     ->warning()
-                                    ->title('Naskah Belum Selesai Direview')
-                                    ->body("Terdapat naskah ({$invalidIds}) yang masih dalam proses, ditolak, atau gagal peninjauan (review). Mohon sesuaikan kembali naskah terlebih dahulu sebelum melakukan pembayaran.")
+                                    ->title('Naskah Belum Siap Dibayar')
+                                    ->body("Terdapat naskah ({$invalidIds}) yang masih dalam proses pembacaan metadata, ditolak, atau gagal diproses. Mohon tunggu sebentar atau sesuaikan kembali naskah terlebih dahulu sebelum melakukan pembayaran.")
                                     ->persistent()
                                     ->send();
                                 return;

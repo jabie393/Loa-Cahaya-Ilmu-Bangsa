@@ -278,7 +278,7 @@ class Submission extends Model
                 'bibliography_review' => $results['bibliography_review'] ?? null,
                 'general_suggestions' => $results['general_suggestions'] ?? null,
                 'review_status' => $reviewStatus,
-                'status' => 'Pending',
+                'status' => $this->status === 'Approved' ? 'Approved' : 'Pending',
             ];
 
             // Metadata updates from automated extraction
@@ -372,11 +372,21 @@ class Submission extends Model
             }
 
             $this->update($updates);
+            $this->refresh();
 
-            // Send Pre-Submission Review Email (Only for internal journals)
+            // Send Review Email (Only for internal journals)
             if (!$isExternal) {
-                \Illuminate\Support\Facades\Mail::to($this->email)->send(new \App\Mail\PreSubmissionReviewMail($this));
-                $this->update(['review_email_sent_at' => now()]);
+                try {
+                    \Illuminate\Support\Facades\Mail::to($this->email)->send(new \App\Mail\PreSubmissionReviewMail($this));
+                    $this->update(['review_email_sent_at' => now()]);
+                } catch (\Throwable $mailErr) {
+                    \Illuminate\Support\Facades\Log::warning("Review email failed for Submission #{$this->id}: " . $mailErr->getMessage());
+                }
+            }
+
+            // Alur baru: jika pembayaran sudah lunas, otomatis terbitkan LOA & kirim ke OJS setelah review + ekstraksi selesai
+            if ($this->payment_status === 'paid' && $this->status !== 'Approved') {
+                $this->approveAndProcess();
             }
         } catch (\Exception $e) {
             $this->update([
@@ -395,6 +405,139 @@ class Submission extends Model
                     ->danger()
                     ->send();
             }
+        }
+    }
+
+    /**
+     * Check whether full AI review / metadata extraction has already been completed.
+     * Used for seamless backward compatibility with legacy submissions reviewed prior to payment.
+     */
+    public function hasCompletedReview(): bool
+    {
+        if ($this->review_status === 'reviewed') {
+            return true;
+        }
+
+        if ($this->review_status === 'N/A' && (!empty($this->abstract) || !empty($this->references))) {
+            return true;
+        }
+
+        return false;
+    }
+
+    /**
+     * Lightweight pre-payment header extraction (Page 1 only: title & authors for QRIS pricing).
+     * Saves ~97-98% AI tokens on unpaid drafts by deferring full review until payment succeeds.
+     */
+    public function extractPrePaymentHeader(): void
+    {
+        $this->refresh();
+
+        // If already paid, run full review & publishing pipeline instead
+        if ($this->payment_status === 'paid') {
+            $this->processReview();
+            return;
+        }
+
+        $this->update(['review_status' => 'processing', 'review_error_message' => null]);
+
+        try {
+            $filePath = $this->file_path ?? $this->manuscript_file;
+            if (empty($filePath)) {
+                throw new \Exception('File naskah tidak ditemukan.');
+            }
+
+            $reviewService = app(\App\Services\GeminiReviewService::class);
+            $results = $reviewService->extractPrePaymentHeader($filePath, $this);
+
+            $updates = [
+                'review_status' => 'waiting_payment',
+                'status' => $this->status === 'Approved' ? 'Approved' : 'Pending',
+                'review_error_message' => null,
+            ];
+
+            if (!empty($results['detected_title'])) {
+                $updates['title'] = $results['detected_title'];
+            }
+
+            if (!empty($results['detected_authors']) && is_array($results['detected_authors'])) {
+                $updates['authors'] = $results['detected_authors'];
+                $authorNames = [];
+                foreach ($results['detected_authors'] as $authorItem) {
+                    if (is_array($authorItem) && !empty($authorItem['name'])) {
+                        $authorNames[] = trim($authorItem['name']);
+                    }
+                }
+                if (!empty($authorNames)) {
+                    $updates['author_name'] = implode(', ', $authorNames);
+                }
+            }
+
+            // Fallback to user details if no author was detected
+            if (empty($this->authors) && empty($updates['authors'])) {
+                $fallbackName = $this->user?->name ?? 'Author';
+                if (preg_match('/\.[a-z0-9]{2,5}$/i', $fallbackName) || in_array(strtolower($fallbackName), ['admin', 'system', 'root', 'user'])) {
+                    $fallbackName = 'Penulis Naskah';
+                }
+                $updates['authors'] = [
+                    ['name' => $fallbackName, 'institution' => ''],
+                ];
+                $updates['author_name'] = $fallbackName;
+            }
+
+            if (empty($this->email)) {
+                $updates['email'] = $this->user?->email;
+            }
+
+            // Validate max 30 authors before payment
+            $extractedAuthors = $updates['authors'] ?? $this->authors ?? [];
+            $validAuthorCount = 0;
+            if (is_array($extractedAuthors)) {
+                foreach ($extractedAuthors as $authorItem) {
+                    if (is_array($authorItem) && !empty(trim($authorItem['name'] ?? ''))) {
+                        $validAuthorCount++;
+                    }
+                }
+            }
+            if ($validAuthorCount === 0 && !empty($updates['author_name'] ?? $this->author_name)) {
+                $names = preg_split('/[,;]+/', $updates['author_name'] ?? $this->author_name);
+                $validAuthorCount = count(array_filter(array_map('trim', $names)));
+            }
+
+            if ($validAuthorCount > 30) {
+                $updates['review_status'] = 'rejected';
+                $updates['review_error_message'] = "Jumlah penulis ({$validAuthorCount} author) melebihi batas maksimal yang diizinkan (maksimal 30 author). Silakan sesuaikan kembali naskah Anda.";
+                $this->update($updates);
+                return;
+            }
+
+            $this->update($updates);
+        } catch (\Throwable $e) {
+            $this->update([
+                'review_status' => 'failed',
+                'review_error_message' => $e->getMessage(),
+            ]);
+            \Illuminate\Support\Facades\Log::warning("Pre-payment header extraction failed for Submission #{$this->id}: " . $e->getMessage());
+        }
+    }
+
+    /**
+     * Dispatch lightweight pre-payment header extraction in the background.
+     */
+    public function extractHeaderInBackground(): void
+    {
+        $this->update([
+            'review_status' => 'processing',
+            'review_error_message' => null,
+        ]);
+
+        $id = (int) $this->id;
+        $artisanPath = base_path('artisan');
+
+        if (strtoupper(substr(PHP_OS, 0, 3)) === 'WIN') {
+            pclose(popen("start /B php \"" . $artisanPath . "\" submission:extract-header " . $id . " > NUL", "r"));
+        } else {
+            exec("php \"" . $artisanPath . "\" submission:extract-header " . $id . " < /dev/null > /dev/null 2>&1 &");
         }
     }
 

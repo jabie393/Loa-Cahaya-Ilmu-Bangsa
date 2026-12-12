@@ -186,8 +186,8 @@
                             <h3 class="text-lg font-black text-gray-900 dark:text-white">Pembayaran Kolektif Berhasil!
                             </h3>
                             <p class="text-xs text-gray-500 dark:text-gray-400 max-w-xs mx-auto">
-                                Seluruh {{ count($submissions) }} naskah terpilih telah disetujui (Approved) secara
-                                otomatis dan disinkronkan ke OJS.
+                                Seluruh {{ count($submissions) }} naskah terpilih telah lunas dan kini masuk proses
+                                Review &amp; Ekstraksi AI, kemudian hasil review, OJS, dan LOA akan terbit otomatis.
                             </p>
                             <div class="pt-2 space-y-2">
                                 <a :href="'/invoice/bulk/' + paymentId"
@@ -202,7 +202,7 @@
                                     <span>Download Invoice Kolektif / Bukti Bayar PDF</span>
                                 </a>
                                 <a href="{{ \App\Filament\Resources\Submissions\SubmissionResource::getUrl('index') }}"
-                                    class="w-full inline-flex items-center justify-center gap-2 bg-slate-100 hover:bg-slate-200 dark:bg-gray-800 text-slate-700 dark:text-slate-300 font-bold py-2.5 px-4 rounded-xl text-xs transition-all">
+                                    class="w-full inline-flex items-center justify-center gap-2 bg-slate-100 hover:bg-slate-200 dark:bg-gray-800 dark:hover:bg-gray-700 text-slate-700 dark:text-slate-300 border border-gray-200 dark:border-gray-700 font-bold py-2.5 px-4 rounded-xl text-xs transition-all">
                                     <span>Kembali ke Daftar Naskah</span>
                                 </a>
                             </div>
@@ -465,7 +465,7 @@
                                     <span x-text="isRegenerating ? 'Membuat QRIS Baru...' : 'Buat QRIS Baru'"></span>
                                 </button>
                                 <a href="{{ \App\Filament\Resources\Submissions\SubmissionResource::getUrl('index') }}"
-                                    class="w-full inline-flex items-center justify-center gap-2 bg-slate-100 hover:bg-slate-200 dark:bg-gray-800 text-slate-700 dark:text-slate-300 font-bold py-2 px-4 rounded-xl text-xs transition-all">
+                                    class="w-full inline-flex items-center justify-center gap-2 bg-slate-100 hover:bg-slate-200 dark:bg-gray-800 dark:hover:bg-gray-700 text-slate-700 dark:text-slate-300 border border-gray-200 dark:border-gray-700 font-bold py-2 px-4 rounded-xl text-xs transition-all">
                                     <span>Kembali ke Daftar Naskah</span>
                                 </a>
                             </div>

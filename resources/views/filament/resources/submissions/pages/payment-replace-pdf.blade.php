@@ -204,7 +204,7 @@
                                     <span>Download Invoice / Bukti Bayar PDF</span>
                                 </a>
                                 <a href="{{ \App\Filament\Resources\Submissions\SubmissionResource::getUrl('index') }}"
-                                    class="w-full inline-flex items-center justify-center gap-2 bg-slate-100 hover:bg-slate-200 dark:bg-gray-800 dark:hover:bg-gray-700 text-slate-700 dark:text-slate-300 font-bold py-2 px-4 rounded-xl text-xs transition-all">
+                                    class="w-full inline-flex items-center justify-center gap-2 bg-slate-100 hover:bg-slate-200 dark:bg-gray-800 dark:hover:bg-gray-700 text-slate-700 dark:text-slate-300 border border-gray-200 dark:border-gray-700 font-bold py-2 px-4 rounded-xl text-xs transition-all">
                                     <span>Kembali ke Daftar Naskah</span>
                                 </a>
                             </div>
