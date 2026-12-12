@@ -238,7 +238,7 @@
                                 </div>
                                 <h3 class="text-xl font-black text-slate-900">Pembayaran Berhasil!</h3>
                                 <p class="text-xs text-slate-500 max-w-xs mx-auto">
-                                    Terima kasih! Pembayaran Anda telah terverifikasi. Naskah kini masuk proses Review &amp; Ekstraksi AI, kemudian hasil review, OJS, dan LOA akan terbit otomatis ke email Anda.
+                                    Terima kasih! Pembayaran Anda telah terverifikasi. Naskah kini masuk proses Review oleh Tim Reviewer &amp; Ekstraksi Naskah, kemudian hasil review, OJS, dan LOA akan terbit otomatis ke email Anda.
                                 </p>
                                 <div class="bg-blue-50 border border-emerald-100 rounded-xl p-3 text-xs text-blue-800">
                                     @if ($submission->status === 'Approved')

@@ -109,7 +109,7 @@ Penulis melakukan pengajuan LOA melalui fitur:
 Alur urutan proses di Quick Submit:
 1. **Upload Naskah PDF** (sudah disesuaikan template jurnal target, pilih opsi DOI, isi email korespondensi).
 2. **Pembayaran QRIS Otomatis** (sistem mendeteksi judul & jumlah penulis dari halaman 1 secara cepat di latar belakang hingga berstatus **Siap Bayar**, sehingga penulis/reseller bisa langsung bayar satuan maupun menambah naskah lain untuk dibayar kolektif/bulk).
-3. **Review & Ekstraksi Artikel Otomatis** (berjalan otomatis setelah pembayaran lunas).
+3. **Review oleh Tim Reviewer & Ekstraksi Artikel** (berjalan otomatis setelah pembayaran lunas).
 4. **Email Hasil Review** (dikirim otomatis ke email korespondensi untuk Jurnal Nasional).
 5. **OJS & LOA Terbit + Email Approval** (naskah otomatis disinkronkan ke OJS, LOA + sertifikat terbit, dan dikirim ke email).
 
@@ -402,10 +402,10 @@ Setelah tombol "Submit" ditekan, alur sistematis berjalan secara berurutan:
     - Penulis memindai/membayar QRIS menggunakan Mobile Banking atau E-Wallet apa saja (bisa satuan maupun kolektif/bulk).
     - Begitu pembayaran lunas terverifikasi otomatis, status pembayaran berubah menjadi **Lunas (`paid`)** dan sistem otomatis memicu proses **Review & Ekstraksi Lengkap** di latar belakang.
 
-3. **Proses Review & Ekstraksi Lengkap Otomatis**:
-    - **Jurnal Internal (Nasional ISSN)**: Sistem mengekstrak seluruh metadata (Judul, Penulis & Afiliasi, Abstrak, Keywords, Referensi) sekaligus menghasilkan laporan review naskah (IMRaD). Status review menjadi `'reviewed'`, dan **email laporan hasil review** dikirim otomatis ke email korespondensi.
-    - **Jurnal Eksternal** (seperti `pjlsedu.com`, `ijefijournal.com`): Sistem melakukan ekstraksi metadata lengkap dengan status review `'N/A'` tanpa email review pra-OJS.
-    - Jika proses review gagal (`failed`), status pembayaran tetap aman (`paid`) — penulis atau admin cukup menekan tombol **"Minta Review Lagi"** tanpa perlu membayar ulang.
+3. **Proses Review oleh Tim Reviewer & Ekstraksi Lengkap**:
+    - **Jurnal Internal (Nasional ISSN)**: Tim Reviewer melakukan penelaahan naskah (IMRaD) sekaligus ekstraksi seluruh metadata (Judul, Penulis & Afiliasi, Abstrak, Keywords, Referensi). Status review menjadi `'reviewed'`, dan **email laporan hasil review** dikirim otomatis ke email korespondensi.
+    - **Jurnal Eksternal** (seperti `pjlsedu.com`, `ijefijournal.com`): Dilakukan ekstraksi metadata lengkap dengan status review `'N/A'` tanpa email review pra-OJS.
+    - Jika proses review mengalami kendala (`failed`), status pembayaran tetap aman (`paid`) — penulis atau admin cukup menekan tombol **"Minta Review Lagi"** tanpa perlu membayar ulang.
 
 4. **Penerbitan LOA & Sinkronisasi OJS Otomatis (`Approved`)**:
     - Begitu proses review & ekstraksi selesai, pengajuan otomatis disetujui (`Approved`), nomor DOI resmi dibuat (jika memilih dengan DOI), dan naskah langsung disinkronkan ke Open Journal System (OJS) jurnal target di latar belakang.

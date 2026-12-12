@@ -89,7 +89,7 @@
                     <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
                 </svg>
                 <p class="text-blue-900 dark:text-blue-100 text-sm font-medium">
-                    Pembayaran telah lunas! Sistem sedang menjalankan Review AI &amp; Ekstraksi Lengkap, kemudian OJS &amp; LOA akan diterbitkan otomatis.
+                    Pembayaran telah lunas! Naskah sedang masuk proses Review oleh Tim Reviewer &amp; Ekstraksi Lengkap, kemudian OJS &amp; LOA akan diterbitkan otomatis.
                 </p>
             </div>
         @endif
@@ -136,7 +136,7 @@
                             <div class="space-y-1">
                                 <h5 class="text-sm font-semibold text-blue-900 dark:text-blue-100">Menunggu Pembayaran</h5>
                                 <p class="text-xs text-blue-800 dark:text-blue-200 leading-relaxed">
-                                    Judul dan daftar penulis telah terdeteksi otomatis. Silakan selesaikan pembayaran QRIS melalui tombol <strong>Proceed to Payment</strong> di atas — setelah pembayaran lunas, sistem akan otomatis menjalankan Review AI, Ekstraksi Lengkap, mengirim email hasil review, lalu menerbitkan LOA &amp; menyinkronkan ke OJS.
+                                    Judul dan daftar penulis telah terdeteksi otomatis. Silakan selesaikan pembayaran QRIS melalui tombol <strong>Proceed to Payment</strong> di atas — setelah pembayaran lunas, naskah akan langsung diproses Review oleh Tim Reviewer &amp; Ekstraksi Lengkap, pengiriman email hasil review, serta penerbitan LOA &amp; sinkronisasi OJS.
                                 </p>
                             </div>
                         </div>
@@ -182,11 +182,11 @@
                                 </svg>
                             </div>
                             <div>
-                                <h5 class="text-sm font-semibold text-red-900 dark:text-red-100">Review AI Gagal Diproses
+                                <h5 class="text-sm font-semibold text-red-900 dark:text-red-100">Review Naskah Gagal Diproses
                                 </h5>
                                 @if (Auth::user()->hasRole('super_admin'))
                                     <p class="text-xs text-red-700 dark:text-red-300 mt-0.5">Sistem gagal memproses review
-                                        naskah menggunakan model AI.</p>
+                                        naskah.</p>
                                 @else
                                     <p class="text-xs text-red-700 dark:text-red-300 mt-0.5">Tim reviewer sedang sibuk, coba
                                         minta review lagi dalam beberapa saat. atau hubungi admin untuk melewati tahap review.

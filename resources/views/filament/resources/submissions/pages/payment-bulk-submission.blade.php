@@ -187,7 +187,7 @@
                             </h3>
                             <p class="text-xs text-gray-500 dark:text-gray-400 max-w-xs mx-auto">
                                 Seluruh {{ count($submissions) }} naskah terpilih telah lunas dan kini masuk proses
-                                Review &amp; Ekstraksi AI, kemudian hasil review, OJS, dan LOA akan terbit otomatis.
+                                Review oleh Tim Reviewer &amp; Ekstraksi Naskah, kemudian hasil review, OJS, dan LOA akan terbit otomatis.
                             </p>
                             <div class="pt-2 space-y-2">
                                 <a :href="'/invoice/bulk/' + paymentId"

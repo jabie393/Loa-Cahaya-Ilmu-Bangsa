@@ -197,7 +197,7 @@
                                 </div>
                                 <h3 class="text-lg font-black text-gray-900 dark:text-white">Pembayaran Berhasil!</h3>
                                 <p class="text-xs text-gray-500 dark:text-gray-400 max-w-xs mx-auto">
-                                    Pembayaran telah terverifikasi. Naskah Anda kini masuk proses Review &amp; Ekstraksi AI,
+                                    Pembayaran telah terverifikasi. Naskah Anda kini masuk proses Review oleh Tim Reviewer &amp; Ekstraksi Naskah,
                                     kemudian hasil review, OJS, dan LOA akan terbit otomatis ke email Anda.
                                 </p>
                                 <div
