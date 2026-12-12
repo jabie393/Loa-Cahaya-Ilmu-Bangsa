@@ -30,20 +30,20 @@
     style="padding-top: max(0.75rem, env(safe-area-inset-top)); padding-bottom: max(0.75rem, env(safe-area-inset-bottom));"
     role="dialog" aria-modal="true" aria-labelledby="modal-title">
 
-    <!-- Backdrop -->
-    <div x-show="isOpen" x-transition:enter="transition ease-out duration-300"
-        x-transition:enter-start="opacity-0" x-transition:enter-end="opacity-100"
-        x-transition:leave="transition ease-in duration-200" x-transition:leave-start="opacity-100"
-        x-transition:leave-end="opacity-0"
-        class="fixed inset-0 bg-gray-950/70 backdrop-blur-sm transition-opacity" @click="closeModal()"></div>
+    <!-- Backdrop with smooth blur and dark tint -->
+    <div x-show="isOpen" x-transition:enter="transition ease-out duration-500"
+        x-transition:enter-start="opacity-0 backdrop-blur-none" x-transition:enter-end="opacity-100 backdrop-blur-md"
+        x-transition:leave="transition ease-in duration-300" x-transition:leave-start="opacity-100 backdrop-blur-md"
+        x-transition:leave-end="opacity-0 backdrop-blur-none"
+        class="fixed inset-0 bg-slate-900/60 transition-opacity dark:bg-slate-950/80" @click="closeModal()"></div>
 
     <!-- Modal Card Container (Clean, matte surface matching Filament UI) -->
-    <div x-show="isOpen" x-transition:enter="transition ease-out duration-300"
-        x-transition:enter-start="opacity-0 translate-y-4 scale-95"
+    <div x-show="isOpen" x-transition:enter="transition ease-out duration-500"
+        x-transition:enter-start="opacity-0 translate-y-8 scale-95"
         x-transition:enter-end="opacity-100 translate-y-0 scale-100"
-        x-transition:leave="transition ease-in duration-200"
+        x-transition:leave="transition ease-in duration-300"
         x-transition:leave-start="opacity-100 translate-y-0 scale-100"
-        x-transition:leave-end="opacity-0 translate-y-4 scale-95"
+        x-transition:leave-end="opacity-0 translate-y-8 scale-95"
         style="max-height: min(84dvh, 85vh);"
         class="relative w-full max-w-2xl sm:max-w-3xl flex flex-col transform overflow-hidden rounded-2xl bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 px-3.5 py-3 sm:px-6 sm:py-4 text-left shadow-2xl transition-all my-auto">
 
