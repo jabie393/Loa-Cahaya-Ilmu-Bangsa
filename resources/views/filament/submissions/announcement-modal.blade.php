@@ -25,8 +25,7 @@
 " @open-payment-announcement.window="
     isOpen = true;
     dontShowAgain = localStorage.getItem(storageKey) === 'true';
-" x-show="isOpen" x-cloak
-    class="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto p-3 sm:p-5"
+" x-show="isOpen" x-cloak class="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto p-3 sm:p-5"
     style="padding-top: max(0.75rem, env(safe-area-inset-top)); padding-bottom: max(0.75rem, env(safe-area-inset-bottom));"
     role="dialog" aria-modal="true" aria-labelledby="modal-title">
 
@@ -43,8 +42,7 @@
         x-transition:enter-end="opacity-100 translate-y-0 scale-100"
         x-transition:leave="transition ease-in duration-300"
         x-transition:leave-start="opacity-100 translate-y-0 scale-100"
-        x-transition:leave-end="opacity-0 translate-y-8 scale-95"
-        style="max-height: min(84dvh, 85vh);"
+        x-transition:leave-end="opacity-0 translate-y-8 scale-95" style="max-height: min(84dvh, 85vh);"
         class="relative w-full max-w-2xl sm:max-w-3xl flex flex-col transform overflow-hidden rounded-2xl bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 px-3.5 py-3 sm:px-6 sm:py-4 text-left shadow-2xl transition-all my-auto">
 
         <!-- Header -->
@@ -53,8 +51,7 @@
             <div class="flex items-center gap-3">
                 <div
                     class="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-blue-50 dark:bg-gray-800 text-blue-600 dark:text-blue-400 border border-blue-100 dark:border-gray-700">
-                    <svg class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke-width="1.5"
-                        stroke="currentColor">
+                    <svg class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor">
                         <path stroke-linecap="round" stroke-linejoin="round"
                             d="M11.25 11.25l.041-.02a.75.75 0 011.063.852l-.708 2.836a.75.75 0 001.063.853l.041-.021M21 12a9 9 0 11-18 0 9 9 0 0118 0zm-9-3.75h.008v.008H12V8.25z" />
                     </svg>
@@ -97,10 +94,10 @@
                     <span>1. Alur Baru Lebih Cepat: Upload Langsung Siap Bayar</span>
                 </div>
                 <p class="text-xs text-gray-600 dark:text-gray-300 leading-relaxed pl-7 sm:pl-8">
-                    Setelah klik <strong class="text-gray-900 dark:text-white">Submit</strong>, Anda langsung kembali ke daftar naskah dan sistem secara cepat
-                    membaca judul &amp; jumlah penulis hingga berstatus <strong class="text-gray-900 dark:text-white">Siap Bayar</strong>. Tidak perlu menunggu
-                    review selesai &mdash; langsung bayar via <strong class="text-gray-900 dark:text-white">QRIS Dinamis</strong> (seluruh M-Banking &amp; E-Wallet,
-                    verifikasi otomatis tanpa unggah struk) baik satuan maupun <strong class="text-gray-900 dark:text-white">kolektif (Bulk QRIS)</strong>.
+                    Setelah klik Submit, Anda langsung kembali ke daftar naskah dan sistem secara cepat
+                    membaca judul &amp; jumlah penulis hingga berstatus Siap Bayar. Tidak perlu menunggu
+                    review selesai &mdash; langsung bayar via QRIS Dinamis (seluruh M-Banking &amp; E-Wallet,
+                    verifikasi otomatis tanpa unggah struk) baik satuan maupun kolektif (Bulk QRIS).
                 </p>
             </div>
 
@@ -117,18 +114,17 @@
                     <span>2. Review Naskah, LOA &amp; OJS Diproses Otomatis Setelah Lunas</span>
                 </div>
                 <p class="text-xs text-gray-600 dark:text-gray-300 leading-relaxed pl-7 sm:pl-8">
-                    Begitu pembayaran terverifikasi <strong class="text-gray-900 dark:text-white">Lunas</strong>, naskah Anda langsung diproses
-                    <strong class="text-gray-900 dark:text-white">Review oleh Tim Reviewer &amp; Ekstraksi Metadata Lengkap</strong>, kemudian
-                    <strong class="text-gray-900 dark:text-white">Email Hasil Review</strong> dikirim ke email korespondensi Anda (Jurnal Nasional) dan
-                    dilanjutkan dengan penerbitan <strong class="text-gray-900 dark:text-white">LOA, Sertifikat, serta sinkronisasi OJS</strong> secara otomatis.
+                    Begitu pembayaran terverifikasi Lunas, naskah Anda langsung diproses
+                    Review oleh Tim Reviewer &amp; Ekstraksi Metadata Lengkap, kemudian
+                    Email Hasil Review dikirim ke email korespondensi Anda (Jurnal Nasional) dan
+                    dilanjutkan dengan penerbitan LOA, Sertifikat, serta sinkronisasi OJS secara otomatis.
                 </p>
             </div>
 
             <!-- Video Tutorial Notice (Pojok kanan atas) -->
             <div
                 class="p-3.5 rounded-xl bg-blue-50/60 dark:bg-gray-800/40 border border-blue-200 dark:border-gray-700/80 flex items-center gap-3">
-                <div
-                    class="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-blue-600 text-white">
+                <div class="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-blue-600 text-white">
                     <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
                         <path stroke-linecap="round" stroke-linejoin="round"
                             d="M14.752 11.168l-3.197-2.132A1 1 0 0010 9.87v4.263a1 1 0 001.555.832l3.197-2.132a1 1 0 000-1.664z" />
@@ -140,13 +136,14 @@
                         Video Panduan &amp; Tutorial:
                     </h4>
                     <p class="text-xs text-gray-600 dark:text-gray-300 leading-relaxed">
-                        Untuk panduan lengkap pengajuan &amp; pembayaran dapat ditonton melalui <strong class="text-gray-900 dark:text-white">video tutorial</strong> pada tombol
+                        Untuk panduan lengkap pengajuan &amp; pembayaran dapat ditonton melalui video tutorial pada
+                        tombol
                         <span
                             class="inline-flex items-center gap-1 font-semibold px-2 py-0.5 rounded-md bg-white dark:bg-gray-900 text-blue-600 dark:text-blue-400 border border-gray-200 dark:border-gray-700"><svg
                                 class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
                                     d="M8.228 9c.549-1.165 2.03-2 3.772-2 2.21 0 4 1.343 4 3 0 1.4-1.278 2.575-3.006 2.907-.542.104-.994.54-.994 1.093m0 3h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
-                            </svg> Tutorial</span> di <strong class="text-gray-900 dark:text-white">pojok kanan atas sistem</strong>.
+                            </svg> Tutorial</span> di pojok kanan atas sistem.
                     </p>
                 </div>
             </div>

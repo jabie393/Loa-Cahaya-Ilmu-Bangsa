@@ -265,7 +265,7 @@ class CreateSubmission extends CreateRecord
             ->info()
             ->icon('heroicon-o-information-circle')
             ->title('Pengajuan Berhasil Dikirim!')
-            ->body('Naskah sedang dibaca judul & jumlah penulisnya di latar belakang. Setelah berstatus "Siap Bayar", Anda bisa langsung bayar satuan atau kolektif (bulk) melalui tombol "Proceed to Payment".')
+            ->body('Naskah sedang dibaca judul & jumlah penulis di latar belakang. Setelah berstatus "Siap Bayar", Anda bisa langsung bayar satuan atau kolektif melalui tombol "Proceed to Payment".')
             ->duration(10000);
     }
 }
