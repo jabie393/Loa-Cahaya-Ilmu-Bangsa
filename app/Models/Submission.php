@@ -48,19 +48,10 @@ class Submission extends Model
             if ($submission->manuscript_file) {
                 $oldPath = $submission->manuscript_file;
                 $disk = 'public';
-
-                // Get file extension
-                $extension = pathinfo($oldPath, PATHINFO_EXTENSION);
-                $newFilename = "file-{$submission->id}" . ($extension ? ".{$extension}" : "");
-                $newPath = "manuscripts/{$newFilename}";
+                $newPath = \App\Support\ManuscriptStorage::canonicalPath($submission->id, $oldPath);
 
                 if ($oldPath !== $newPath) {
-                    if (Storage::disk($disk)->exists($oldPath)) {
-                        if (Storage::disk($disk)->exists($newPath)) {
-                            Storage::disk($disk)->delete($newPath);
-                        }
-                        Storage::disk($disk)->move($oldPath, $newPath);
-
+                    if (\App\Support\ManuscriptStorage::moveSafely($oldPath, $newPath, $disk, true)) {
                         $submission->manuscript_file = $newPath;
                         $submission->saveQuietly();
                     }

@@ -93,18 +93,22 @@ class EditSubmission extends EditRecord
 
         // Tandai jika ada berkas naskah baru yang diunggah atau diubah
         if (!empty($newFile) && $newFile !== $originalFile) {
-            $this->manuscriptFileChanged = true;
-
             $disk = 'public';
-            $extension = pathinfo($newFile, PATHINFO_EXTENSION);
-            $targetPath = "manuscripts/file-{$this->record->id}" . ($extension ? ".{$extension}" : "");
+            $targetPath = \App\Support\ManuscriptStorage::canonicalPath($this->record->id, $newFile);
 
-            if ($newFile !== $targetPath && \Illuminate\Support\Facades\Storage::disk($disk)->exists($newFile)) {
-                if (\Illuminate\Support\Facades\Storage::disk($disk)->exists($targetPath)) {
-                    \Illuminate\Support\Facades\Storage::disk($disk)->delete($targetPath);
+            if ($newFile !== $targetPath) {
+                if (\App\Support\ManuscriptStorage::moveSafely($newFile, $targetPath, $disk, true)) {
+                    $this->manuscriptFileChanged = true;
+                    $data['manuscript_file'] = $targetPath;
+                } elseif (\Illuminate\Support\Facades\Storage::disk($disk)->exists($newFile)) {
+                    $this->manuscriptFileChanged = true;
+                    $data['manuscript_file'] = $newFile;
+                } else {
+                    // Jangan pernah menimpa path DB dengan file baru yang tidak ada di disk
+                    $data['manuscript_file'] = $originalFile;
                 }
-                \Illuminate\Support\Facades\Storage::disk($disk)->move($newFile, $targetPath);
-                $data['manuscript_file'] = $targetPath;
+            } else {
+                $this->manuscriptFileChanged = true;
             }
         }
 

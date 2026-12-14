@@ -225,11 +225,12 @@ class PaymentFulfillmentService
         }
 
         if ($tempPath && Storage::disk('public')->exists($tempPath)) {
-            $extension = pathinfo($tempPath, PATHINFO_EXTENSION) ?: 'pdf';
-            $targetPath = "manuscripts/file-{$submission->id}.{$extension}";
+            $targetPath = \App\Support\ManuscriptStorage::canonicalPath($submission->id, $tempPath);
 
-            Storage::disk('public')->put($targetPath, Storage::disk('public')->get($tempPath));
-            Storage::disk('public')->delete($tempPath);
+            if (!\App\Support\ManuscriptStorage::moveSafely($tempPath, $targetPath, 'public', true)) {
+                Log::error("PaymentFulfillment: Replace PDF aborted because safe move failed for Submission #{$submission->id}, Payment #{$payment->id}. Existing manuscript preserved.");
+                return;
+            }
 
             $submission->manuscript_file = $targetPath;
             $submission->save();

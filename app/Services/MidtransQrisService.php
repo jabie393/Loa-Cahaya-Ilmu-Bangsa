@@ -853,12 +853,13 @@ class MidtransQrisService implements PaymentGatewayInterface
         }
 
         if ($tempPath && Storage::disk('public')->exists($tempPath)) {
-            $extension = pathinfo($tempPath, PATHINFO_EXTENSION) ?: 'pdf';
-            $targetPath = "manuscripts/file-{$submission->id}.{$extension}";
+            $targetPath = \App\Support\ManuscriptStorage::canonicalPath($submission->id, $tempPath);
 
-            // Move temp file to permanent location
-            Storage::disk('public')->put($targetPath, Storage::disk('public')->get($tempPath));
-            Storage::disk('public')->delete($tempPath);
+            // Safely stage, verify, and atomically move temp file to permanent location
+            if (!\App\Support\ManuscriptStorage::moveSafely($tempPath, $targetPath, 'public', true)) {
+                Log::error("Replace PDF aborted because safe move failed for Submission #{$submission->id}, Payment #{$payment->id}. Existing manuscript preserved.");
+                return;
+            }
 
             $submission->manuscript_file = $targetPath;
             $submission->save();
