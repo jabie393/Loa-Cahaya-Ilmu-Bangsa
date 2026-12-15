@@ -32,6 +32,7 @@
             initialQrisUrl: @js($qrisUrl ?? ''),
             initialQrString: @js($payment ? $payment->qr_string : ''),
             initialOrderId: '{{ $orderId }}',
+            initialGateway: '{{ $payment ? ($payment->gateway ?: app(\App\Services\PaymentGateways\PaymentGatewayManager::class)->getActiveGatewayName()) : app(\App\Services\PaymentGateways\PaymentGatewayManager::class)->getActiveGatewayName() }}',
             errorMessage: @js($errorMessage ?? null)
         })" x-init="initPayment()" class="space-y-6">
 
@@ -186,8 +187,8 @@
                             <h3 class="text-lg font-black text-gray-900 dark:text-white">Pembayaran Kolektif Berhasil!
                             </h3>
                             <p class="text-xs text-gray-500 dark:text-gray-400 max-w-xs mx-auto">
-                                Seluruh {{ count($submissions) }} naskah terpilih telah disetujui (Approved) secara
-                                otomatis dan disinkronkan ke OJS.
+                                Seluruh {{ count($submissions) }} naskah terpilih telah lunas dan kini masuk proses
+                                Review oleh Tim Reviewer &amp; Ekstraksi Naskah, kemudian hasil review, OJS, dan LOA akan terbit otomatis.
                             </p>
                             <div class="pt-2 space-y-2">
                                 <a :href="'/invoice/bulk/' + paymentId"
@@ -202,7 +203,7 @@
                                     <span>Download Invoice Kolektif / Bukti Bayar PDF</span>
                                 </a>
                                 <a href="{{ \App\Filament\Resources\Submissions\SubmissionResource::getUrl('index') }}"
-                                    class="w-full inline-flex items-center justify-center gap-2 bg-slate-100 hover:bg-slate-200 dark:bg-gray-800 text-slate-700 dark:text-slate-300 font-bold py-2.5 px-4 rounded-xl text-xs transition-all">
+                                    class="w-full inline-flex items-center justify-center gap-2 bg-slate-100 hover:bg-slate-200 dark:bg-gray-800 dark:hover:bg-gray-700 text-slate-700 dark:text-slate-300 border border-gray-200 dark:border-gray-700 font-bold py-2.5 px-4 rounded-xl text-xs transition-all">
                                     <span>Kembali ke Daftar Naskah</span>
                                 </a>
                             </div>
@@ -268,6 +269,43 @@
                                             </template>
                                             <span x-text="isDownloading ? 'Mengunduh...' : 'Download QRIS'"></span>
                                         </button>
+                                        @if(app()->isLocal())
+                                            <template x-if="gateway === 'midtrans'">
+                                                <div class="flex flex-wrap items-center justify-center gap-2">
+                                                    <button type="button" @click="copyQrUrl()"
+                                                        class="inline-flex items-center justify-center gap-1.5 px-3 py-1.5 bg-white dark:bg-gray-800 hover:bg-gray-50 dark:hover:bg-gray-700 text-gray-700 dark:text-gray-200 border border-gray-200 dark:border-gray-700 rounded-lg text-xs font-semibold shadow-sm transition-all active:scale-[0.98] cursor-pointer">
+                                                        <template x-if="copiedQr">
+                                                            <svg class="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400"
+                                                                fill="none" viewBox="0 0 24 24" stroke-width="2.5"
+                                                                stroke="currentColor">
+                                                                <path stroke-linecap="round" stroke-linejoin="round"
+                                                                    d="m4.5 12.75 6 6 9-13.5" />
+                                                            </svg>
+                                                        </template>
+                                                        <template x-if="!copiedQr">
+                                                            <svg class="w-3.5 h-3.5 text-gray-500 dark:text-gray-400"
+                                                                fill="none" viewBox="0 0 24 24" stroke-width="2"
+                                                                stroke="currentColor">
+                                                                <path stroke-linecap="round" stroke-linejoin="round"
+                                                                    d="M15.666 3.888A2.25 2.25 0 0 0 13.5 2.25h-3c-1.03 0-1.9.693-2.166 1.638m7.332 0c.055.194.084.4.084.612v0a.75.75 0 0 1-.75.75H9a.75.75 0 0 1-.75-.75v0c0-.212.03-.418.084-.612m7.332 0c.646.049 1.288.11 1.927.184 1.1.128 1.907 1.077 1.907 2.185V19.5a2.25 2.25 0 0 1-2.25 2.25H6.75A2.25 2.25 0 0 1 4.5 19.5V6.257c0-1.108.806-2.057 1.907-2.185a48.208 48.208 0 0 1 1.927-.184" />
+                                                            </svg>
+                                                        </template>
+                                                        <span x-text="copiedQr ? 'Copied!' : 'Copy QR'"></span>
+                                                    </button>
+                                                    <a href="https://simulator.sandbox.midtrans.com/v2/qris/index"
+                                                        target="_blank" rel="noopener noreferrer"
+                                                        class="inline-flex items-center justify-center gap-1.5 px-3 py-1.5 bg-white dark:bg-gray-800 hover:bg-gray-50 dark:hover:bg-gray-700 text-gray-700 dark:text-gray-200 border border-gray-200 dark:border-gray-700 rounded-lg text-xs font-semibold shadow-sm transition-all active:scale-[0.98] cursor-pointer">
+                                                        <svg class="w-3.5 h-3.5 text-amber-600 dark:text-amber-400"
+                                                            fill="none" viewBox="0 0 24 24" stroke-width="2"
+                                                            stroke="currentColor">
+                                                            <path stroke-linecap="round" stroke-linejoin="round"
+                                                                d="M13.5 6H5.25A2.25 2.25 0 0 0 3 8.25v10.5A2.25 2.25 0 0 0 5.25 21h10.5A2.25 2.25 0 0 0 18 18.75V10.5m-10.5 6L21 3m0 0h-5.25M21 3v5.25" />
+                                                        </svg>
+                                                        <span>Simulator</span>
+                                                    </a>
+                                                </div>
+                                            </template>
+                                        @endif
                                     </div>
                                 </template>
                                 <template x-if="errorMessage">
@@ -465,7 +503,7 @@
                                     <span x-text="isRegenerating ? 'Membuat QRIS Baru...' : 'Buat QRIS Baru'"></span>
                                 </button>
                                 <a href="{{ \App\Filament\Resources\Submissions\SubmissionResource::getUrl('index') }}"
-                                    class="w-full inline-flex items-center justify-center gap-2 bg-slate-100 hover:bg-slate-200 dark:bg-gray-800 text-slate-700 dark:text-slate-300 font-bold py-2 px-4 rounded-xl text-xs transition-all">
+                                    class="w-full inline-flex items-center justify-center gap-2 bg-slate-100 hover:bg-slate-200 dark:bg-gray-800 dark:hover:bg-gray-700 text-slate-700 dark:text-slate-300 border border-gray-200 dark:border-gray-700 font-bold py-2 px-4 rounded-xl text-xs transition-all">
                                     <span>Kembali ke Daftar Naskah</span>
                                 </a>
                             </div>
@@ -488,12 +526,14 @@
                 expiresAt: config.initialExpiresAt ? new Date(config.initialExpiresAt) : null,
                 qrisUrl: config.initialQrisUrl,
                 orderId: config.initialOrderId,
+                gateway: config.initialGateway || 'midtrans',
                 errorMessage: config.errorMessage || null,
                 isExpired: config.initialStatus === 'expired',
                 isChecking: false,
                 isRegenerating: false,
                 isSimulating: false,
                 isDownloading: false,
+                copiedQr: false,
                 countdownText: '15:00',
                 pollTimer: null,
                 countdownTimer: null,
@@ -563,6 +603,7 @@
                         const data = await res.json();
                         this.status = data.status;
                         if (data.payment_id) this.paymentId = data.payment_id;
+                        if (data.gateway) this.gateway = data.gateway;
 
                         if (data.is_paid || data.status === 'paid') {
                             this.status = 'paid';
@@ -615,6 +656,7 @@
                             this.isExpired = false;
                             this.orderId = data.order_id;
                             this.qrisUrl = data.qris_url;
+                            if (data.gateway) this.gateway = data.gateway;
                             if (data.qr_string) this.qrString = data.qr_string;
                             if (data.payment_id) this.paymentId = data.payment_id;
                             this.checkUrl = data.check_url;
@@ -631,6 +673,39 @@
                         this.errorMessage = 'Terjadi kesalahan koneksi saat membuat QRIS baru.';
                     } finally {
                         this.isRegenerating = false;
+                    }
+                },
+
+                copyQrUrl() {
+                    if (!this.qrisUrl) return;
+                    const onSuccess = () => {
+                        this.copiedQr = true;
+                        setTimeout(() => { this.copiedQr = false; }, 2000);
+                    };
+                    if (navigator.clipboard && window.isSecureContext) {
+                        navigator.clipboard.writeText(this.qrisUrl)
+                            .then(onSuccess)
+                            .catch(() => this.fallbackCopyQrUrl(onSuccess));
+                    } else {
+                        this.fallbackCopyQrUrl(onSuccess);
+                    }
+                },
+
+                fallbackCopyQrUrl(onSuccess) {
+                    const textarea = document.createElement('textarea');
+                    textarea.value = this.qrisUrl;
+                    textarea.style.position = 'fixed';
+                    textarea.style.opacity = '0';
+                    document.body.appendChild(textarea);
+                    textarea.focus();
+                    textarea.select();
+                    try {
+                        document.execCommand('copy');
+                        onSuccess();
+                    } catch (e) {
+                        console.error('Copy QR failed:', e);
+                    } finally {
+                        document.body.removeChild(textarea);
                     }
                 },
 

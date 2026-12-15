@@ -36,8 +36,8 @@ class PaymentSubmission extends Page
             abort(403, 'Anda tidak memiliki akses ke halaman pembayaran naskah ini.');
         }
 
-        // If review failed or rejected, redirect to view page
-        if (in_array($this->record->review_status, ['failed', 'rejected'])) {
+        // If pre-payment header extraction failed or rejected (and unpaid), redirect to view page
+        if ($this->record->payment_status !== 'paid' && in_array($this->record->review_status, ['failed', 'rejected'])) {
             $this->redirect(SubmissionResource::getUrl('view', ['record' => $this->record]));
             return;
         }
@@ -48,7 +48,7 @@ class PaymentSubmission extends Page
     public function loadPaymentData(): void
     {
         $this->record->refresh();
-        $this->isExtracting = ($this->record->review_status === 'processing');
+        $this->isExtracting = ($this->record->review_status === 'processing' && $this->record->payment_status !== 'paid');
 
         $pricingService = app(SubmissionPricingService::class);
         try {

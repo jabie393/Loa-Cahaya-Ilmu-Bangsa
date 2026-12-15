@@ -72,6 +72,10 @@
                             body.classList.remove("max-h-[297mm]");
                         }
 
+                        if (document.fonts) {
+                            await document.fonts.ready;
+                        }
+
                         const canvas = await html2canvas(element, {
                             scale: 3, // High resolution scale for crisp text
                             useCORS: true,

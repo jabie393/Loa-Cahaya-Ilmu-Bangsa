@@ -111,7 +111,9 @@ class CreateSubmission extends CreateRecord
                             ->disk('public')
                             ->directory('manuscripts')
                             ->downloadable()
-                            ->preserveFilenames()
+                            ->getUploadedFileNameForStorageUsing(
+                                fn(\Livewire\Features\SupportFileUploads\TemporaryUploadedFile $file): string => \App\Support\FilenameSanitizer::fromUploadedFile($file)
+                            )
                             ->rules([
                                 function ($get) {
                                     return function (string $attribute, $value, Closure $fail) use ($get) {
@@ -248,8 +250,8 @@ class CreateSubmission extends CreateRecord
 
     protected function afterCreate(): void
     {
-        // Jalankan proses review di latar belakang setelah data disimpan
-        $this->record->processReviewInBackground();
+        // Jalankan ekstraksi header ringan (Micro-AI Hal. 1: judul & jumlah penulis) sebelum pembayaran
+        $this->record->extractHeaderInBackground();
     }
 
     protected function getRedirectUrl(): string
@@ -263,7 +265,7 @@ class CreateSubmission extends CreateRecord
             ->info()
             ->icon('heroicon-o-information-circle')
             ->title('Pengajuan Berhasil Dikirim!')
-            ->body('Naskah Anda sedang dalam proses peninjauan (review). Setelah selesai, Anda dapat melakukan pembayaran melalui tombol "Proceed to Payment" di daftar naskah.')
+            ->body('Naskah sedang dibaca judul & jumlah penulis di latar belakang. Setelah berstatus "Siap Bayar", Anda bisa langsung bayar satuan atau kolektif melalui tombol "Proceed to Payment".')
             ->duration(10000);
     }
 }

@@ -91,27 +91,38 @@ class BelibayarQrisService implements PaymentGatewayInterface
 
     /**
      * Sanitize customer name to meet Belibayar requirement:
-     * 5-25 chars alphanumeric, space, underscore, dash (without PT/CV prefix).
+     * 5-25 chars alphanumeric, space, underscore, dash (without PT/CV/etc prefix).
      */
     public function sanitizeCustomerName(?string $name): string
     {
-        $name = $name ?: 'Author CIB';
-        // Remove accents and any characters other than alphanumeric, space, underscore, dash
-        $name = preg_replace('/[^a-zA-Z0-9\s_-]/', '', $name);
-        // Collapse multiple whitespace
-        $name = preg_replace('/\s+/', ' ', trim($name));
-        // Strip PT / CV prefix
-        $name = preg_replace('/^(pt|cv)\.?\s+/i', '', $name);
+        $name = Str::ascii((string) ($name ?? ''));
+        // Remove any characters other than alphanumeric, space, underscore, dash (replace with space to avoid merging words)
+        $name = preg_replace('/[^a-zA-Z0-9\s_-]/', ' ', $name);
+        // Collapse multiple whitespace and trim
+        $name = trim(preg_replace('/\s+/', ' ', $name));
+        // Strip business entity prefixes (PT, CV, UD, PD, FA, Yayasan, Koperasi, Firma, Perum)
+        $name = trim(preg_replace('/^(pt|cv|ud|pd|fa|yayasan|koperasi|firma|perum)(\s+|$)/i', '', $name));
+
+        if ($name === '' || !preg_match('/[a-zA-Z0-9]/', $name)) {
+            $name = 'Author CIB';
+        }
 
         if (strlen($name) < 5) {
-            $name = str_pad($name, 5, ' User');
+            $name = $name . ' CIB';
+        }
+
+        if (strlen($name) < 5) {
+            $name = 'Author ' . $name;
         }
 
         if (strlen($name) > 25) {
-            $name = substr($name, 0, 25);
+            $name = trim(substr($name, 0, 25));
+            if (strlen($name) < 5) {
+                $name = 'Author CIB';
+            }
         }
 
-        return trim($name);
+        return $name;
     }
 
     /**

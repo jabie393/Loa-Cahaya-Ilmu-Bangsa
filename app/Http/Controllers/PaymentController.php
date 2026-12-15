@@ -35,8 +35,8 @@ class PaymentController extends Controller
             abort(403, 'Anda tidak memiliki akses ke halaman pembayaran naskah ini.');
         }
 
-        // Check if metadata extraction is still running
-        $isExtracting = ($submission->review_status === 'processing');
+        // Check if pre-payment header extraction is still running
+        $isExtracting = ($submission->review_status === 'processing' && $submission->payment_status !== 'paid');
 
         $pricing = null;
         $payment = null;
@@ -73,21 +73,21 @@ class PaymentController extends Controller
             return response()->json(['message' => 'Unauthorized'], 403);
         }
 
-        // 1. If still extracting metadata
-        if ($submission->review_status === 'processing') {
-            return response()->json([
-                'status' => 'extracting',
-                'is_paid' => false,
-                'message' => 'Sedang memproses ekstraksi artikel...',
-            ]);
-        }
-
-        // 2. If already paid on submission level
+        // 1. Always check paid status FIRST (because after payment, review_status transitions to 'processing' for full AI review)
         if ($submission->payment_status === 'paid') {
             return response()->json([
                 'status' => 'paid',
                 'is_paid' => true,
-                'message' => 'Pembayaran telah berhasil diverifikasi.',
+                'message' => 'Pembayaran telah berhasil diverifikasi. Naskah sedang diproses untuk review & penerbitan LOA.',
+            ]);
+        }
+
+        // 2. If pre-payment header extraction is still running
+        if ($submission->review_status === 'processing') {
+            return response()->json([
+                'status' => 'extracting',
+                'is_paid' => false,
+                'message' => 'Sedang membaca judul & jumlah penulis dari naskah...',
             ]);
         }
 

@@ -62,6 +62,7 @@ return [
         'plagiarism_key' => env('GEMINI_PLAGIARISM_API_KEY', env('GEMINI_API_KEY')),
         'chatbot_key' => env('GEMINI_CHATBOT_API_KEY', env('GEMINI_API_KEY')),
         'model' => env('GEMINI_MODEL', 'gemini-1.5-flash'),
+        'light_model' => env('GEMINI_LIGHT_MODEL', 'gemini-2.5-flash-lite'),
     ],
 
     'plagiarism_paraphrase' => [

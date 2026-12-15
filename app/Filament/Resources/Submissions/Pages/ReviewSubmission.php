@@ -102,7 +102,7 @@ class ReviewSubmission extends Page
                     if (!$isAdminOrDev || $this->record->status !== 'Approved' || $this->record->ojs_status !== 'submitted') {
                         return false;
                     }
-                    if (!empty($this->record->publication_link)) {
+                    if (empty($this->record->ojs_submission_id) && empty($this->record->ojs_base_url) && !empty($this->record->publication_link)) {
                         $linkHost = parse_url($this->record->publication_link, PHP_URL_HOST);
                         $targetHost = parse_url($this->record->journal?->ojs_base_url ?: config('ojs.base_url'), PHP_URL_HOST);
                         if ($linkHost && $targetHost && strtolower($linkHost) !== strtolower($targetHost)) {
@@ -192,11 +192,17 @@ class ReviewSubmission extends Page
                     ->icon('heroicon-m-arrow-path')
                     ->color('warning')
                     ->action(function () {
-                        $this->record->processReviewInBackground();
+                        if ($this->record->payment_status === 'paid') {
+                            $this->record->processReviewInBackground();
+                        } else {
+                            $this->record->extractHeaderInBackground();
+                        }
 
                         Notification::make()
-                            ->title('Proses Review Dimulai Kembali')
-                            ->body('Review naskah Anda sedang diproses di latar belakang.')
+                            ->title('Proses Dimulai Kembali')
+                            ->body($this->record->payment_status === 'paid'
+                                ? 'Review & ekstraksi naskah Anda sedang diproses di latar belakang. Setelah selesai, OJS & LOA akan terbit otomatis.'
+                                : 'Pembacaan data naskah sedang diproses ulang di latar belakang.')
                             ->info()
                             ->send();
 

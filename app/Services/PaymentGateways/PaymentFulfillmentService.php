@@ -55,9 +55,13 @@ class PaymentFulfillmentService
 
                 foreach ($submissions as $sub) {
                     $sub->update(['payment_status' => 'paid']);
-                    $sub->approveAndProcess();
+                    if ($sub->hasCompletedReview()) {
+                        $sub->approveAndProcess();
+                    } else {
+                        $sub->processReviewInBackground();
+                    }
                 }
-                Log::info("PaymentFulfillment: Bulk Submissions auto-approved for Payment #{$payment->id}");
+                Log::info("PaymentFulfillment: Bulk Submissions paid & dispatched (review -> OJS/LOA) for Payment #{$payment->id}");
             } elseif ($payment->type === 'doi_addon') {
                 $submission = $payment->submission;
                 if ($submission) {
@@ -74,8 +78,13 @@ class PaymentFulfillmentService
                 $submission = $payment->submission;
                 if ($submission) {
                     $submission->update(['payment_status' => 'paid']);
-                    $submission->approveAndProcess();
-                    Log::info("PaymentFulfillment: Submission #{$submission->id} auto-approved after payment");
+                    if ($submission->hasCompletedReview()) {
+                        $submission->approveAndProcess();
+                        Log::info("PaymentFulfillment: Submission #{$submission->id} auto-approved after payment (already reviewed)");
+                    } else {
+                        $submission->processReviewInBackground();
+                        Log::info("PaymentFulfillment: Submission #{$submission->id} paid — dispatched full review & extraction before OJS/LOA");
+                    }
                 }
             }
 
@@ -216,11 +225,12 @@ class PaymentFulfillmentService
         }
 
         if ($tempPath && Storage::disk('public')->exists($tempPath)) {
-            $extension = pathinfo($tempPath, PATHINFO_EXTENSION) ?: 'pdf';
-            $targetPath = "manuscripts/file-{$submission->id}.{$extension}";
+            $targetPath = \App\Support\ManuscriptStorage::canonicalPath($submission->id, $tempPath);
 
-            Storage::disk('public')->put($targetPath, Storage::disk('public')->get($tempPath));
-            Storage::disk('public')->delete($tempPath);
+            if (!\App\Support\ManuscriptStorage::moveSafely($tempPath, $targetPath, 'public', true)) {
+                Log::error("PaymentFulfillment: Replace PDF aborted because safe move failed for Submission #{$submission->id}, Payment #{$payment->id}. Existing manuscript preserved.");
+                return;
+            }
 
             $submission->manuscript_file = $targetPath;
             $submission->save();

@@ -28,7 +28,7 @@
           initialQrisUrl: @js($payment ? $payment->qris_url : ''),
           initialQrString: @js($payment ? $payment->qr_string : ''),
           initialOrderId: '{{ $payment ? $payment->order_id : '' }}',
-          initialGateway: '{{ $payment ? ($payment->gateway ?: 'midtrans') : app(\App\Services\PaymentGateways\PaymentGatewayManager::class)->getActiveGatewayName() }}',
+          initialGateway: '{{ $payment ? ($payment->gateway ?: app(\App\Services\PaymentGateways\PaymentGatewayManager::class)->getActiveGatewayName()) : app(\App\Services\PaymentGateways\PaymentGatewayManager::class)->getActiveGatewayName() }}',
           switchGatewayUrl: '{{ route('submissions.payment.switch-gateway', $submission->id) }}',
           errorMessage: @js($errorMessage ?? null)
       })"
@@ -238,10 +238,14 @@
                                 </div>
                                 <h3 class="text-xl font-black text-slate-900">Pembayaran Berhasil!</h3>
                                 <p class="text-xs text-slate-500 max-w-xs mx-auto">
-                                    Terima kasih! Pembayaran Anda telah terverifikasi secara otomatis oleh sistem. Naskah Anda kini masuk ke antrean Tim Reviewer.
+                                    Terima kasih! Pembayaran Anda telah terverifikasi. Naskah kini masuk proses Review oleh Tim Reviewer &amp; Ekstraksi Naskah, kemudian hasil review, OJS, dan LOA akan terbit otomatis ke email Anda.
                                 </p>
                                 <div class="bg-blue-50 border border-emerald-100 rounded-xl p-3 text-xs text-blue-800">
-                                    Status LOA: <strong class="font-bold text-blue-700 uppercase tracking-wide">Approved (Disetujui)</strong>
+                                    @if ($submission->status === 'Approved')
+                                        Status LOA: <strong class="font-bold text-blue-700 uppercase tracking-wide">Approved (Disetujui)</strong>
+                                    @else
+                                        Status Proses: <strong class="font-bold text-blue-700 uppercase tracking-wide">Lunas — Proses Review &amp; Penerbitan LOA</strong>
+                                    @endif
                                 </div>
                                 <div class="pt-2">
                                     <a href="{{ route('filament.admin.resources.submissions.index') }}" class="w-full inline-flex items-center justify-center gap-2 bg-slate-900 hover:bg-slate-800 text-white font-bold py-3 px-4 rounded-xl text-sm transition-all shadow-md">
@@ -272,10 +276,40 @@
                                 <!-- QRIS Image Box -->
                                 <div class="bg-slate-50 p-4 rounded-2xl border border-slate-200/80 mb-4 flex flex-col items-center justify-center relative">
                                     <template x-if="qrisUrl && !errorMessage">
-                                        <div class="bg-white p-3 rounded-xl border border-slate-200 shadow-sm">
-                                            <img :src="qrisUrl" alt="QRIS Code"
-                                                x-on:error="if (!qrisUrl.includes('api.qrserver.com')) { qrisUrl = 'https://api.qrserver.com/v1/create-qr-code/?size=300x300&margin=10&data=' + encodeURIComponent(orderId || 'QRIS'); }"
-                                                class="w-56 h-56 object-contain rounded-lg">
+                                        <div class="flex flex-col items-center gap-3">
+                                            <div class="bg-white p-3 rounded-xl border border-slate-200 shadow-sm">
+                                                <img :src="qrisUrl" alt="QRIS Code"
+                                                    x-on:error="if (!qrisUrl.includes('api.qrserver.com')) { qrisUrl = 'https://api.qrserver.com/v1/create-qr-code/?size=300x300&margin=10&data=' + encodeURIComponent(orderId || 'QRIS'); }"
+                                                    class="w-56 h-56 object-contain rounded-lg">
+                                            </div>
+                                            @if(app()->isLocal())
+                                                <template x-if="gateway === 'midtrans'">
+                                                    <div class="flex flex-wrap items-center justify-center gap-2">
+                                                        <button type="button" @click="copyQrUrl()"
+                                                            class="inline-flex items-center justify-center gap-1.5 px-3 py-1.5 bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 rounded-lg text-xs font-semibold shadow-sm transition-all active:scale-[0.98] cursor-pointer">
+                                                            <template x-if="copiedQr">
+                                                                <svg class="w-3.5 h-3.5 text-emerald-600" fill="none" viewBox="0 0 24 24" stroke-width="2.5" stroke="currentColor">
+                                                                    <path stroke-linecap="round" stroke-linejoin="round" d="m4.5 12.75 6 6 9-13.5" />
+                                                                </svg>
+                                                            </template>
+                                                            <template x-if="!copiedQr">
+                                                                <svg class="w-3.5 h-3.5 text-slate-500" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor">
+                                                                    <path stroke-linecap="round" stroke-linejoin="round" d="M15.666 3.888A2.25 2.25 0 0 0 13.5 2.25h-3c-1.03 0-1.9.693-2.166 1.638m7.332 0c.055.194.084.4.084.612v0a.75.75 0 0 1-.75.75H9a.75.75 0 0 1-.75-.75v0c0-.212.03-.418.084-.612m7.332 0c.646.049 1.288.11 1.927.184 1.1.128 1.907 1.077 1.907 2.185V19.5a2.25 2.25 0 0 1-2.25 2.25H6.75A2.25 2.25 0 0 1 4.5 19.5V6.257c0-1.108.806-2.057 1.907-2.185a48.208 48.208 0 0 1 1.927-.184" />
+                                                                </svg>
+                                                            </template>
+                                                            <span x-text="copiedQr ? 'Copied!' : 'Copy QR'"></span>
+                                                        </button>
+                                                        <a href="https://simulator.sandbox.midtrans.com/v2/qris/index"
+                                                            target="_blank" rel="noopener noreferrer"
+                                                            class="inline-flex items-center justify-center gap-1.5 px-3 py-1.5 bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 rounded-lg text-xs font-semibold shadow-sm transition-all active:scale-[0.98] cursor-pointer">
+                                                            <svg class="w-3.5 h-3.5 text-amber-600" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor">
+                                                                <path stroke-linecap="round" stroke-linejoin="round" d="M13.5 6H5.25A2.25 2.25 0 0 0 3 8.25v10.5A2.25 2.25 0 0 0 5.25 21h10.5A2.25 2.25 0 0 0 18 18.75V10.5m-10.5 6L21 3m0 0h-5.25M21 3v5.25" />
+                                                            </svg>
+                                                            <span>Simulator</span>
+                                                        </a>
+                                                    </div>
+                                                </template>
+                                            @endif
                                         </div>
                                     </template>
                                     <template x-if="errorMessage">
@@ -451,6 +485,7 @@
                 isExpired: false,
                 isChecking: false,
                 isRegenerating: false,
+                copiedQr: false,
                 countdownText: '15:00',
                 pollTimer: null,
                 countdownTimer: null,
@@ -561,6 +596,7 @@
                             this.orderId = data.order_id;
                             this.qrisUrl = data.qris_url;
                             this.qrString = data.qr_string;
+                            if (data.gateway) this.gateway = data.gateway;
                             this.errorMessage = null;
                             this.expiresAt = data.expired_at ? new Date(data.expired_at) : new Date(Date.now() + 15 * 60000);
                             this.updateCountdown();
@@ -608,6 +644,39 @@
                         alert('Terjadi kesalahan saat menghubungi server untuk mengubah gateway.');
                     } finally {
                         this.isSwitchingGateway = false;
+                    }
+                },
+
+                copyQrUrl() {
+                    if (!this.qrisUrl) return;
+                    const onSuccess = () => {
+                        this.copiedQr = true;
+                        setTimeout(() => { this.copiedQr = false; }, 2000);
+                    };
+                    if (navigator.clipboard && window.isSecureContext) {
+                        navigator.clipboard.writeText(this.qrisUrl)
+                            .then(onSuccess)
+                            .catch(() => this.fallbackCopyQrUrl(onSuccess));
+                    } else {
+                        this.fallbackCopyQrUrl(onSuccess);
+                    }
+                },
+
+                fallbackCopyQrUrl(onSuccess) {
+                    const textarea = document.createElement('textarea');
+                    textarea.value = this.qrisUrl;
+                    textarea.style.position = 'fixed';
+                    textarea.style.opacity = '0';
+                    document.body.appendChild(textarea);
+                    textarea.focus();
+                    textarea.select();
+                    try {
+                        document.execCommand('copy');
+                        onSuccess();
+                    } catch (e) {
+                        console.error('Copy QR failed:', e);
+                    } finally {
+                        document.body.removeChild(textarea);
                     }
                 },
 

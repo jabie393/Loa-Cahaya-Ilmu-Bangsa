@@ -41,6 +41,10 @@
             btn.innerText = 'Processing...';
 
             try {
+                if (document.fonts) {
+                    await document.fonts.ready;
+                }
+
                 const canvas = await html2canvas(element, {
                     scale: 3,
                     useCORS: true,
@@ -144,11 +148,11 @@
     <div class="bg-primary/20 my-8 h-[1px] w-full"></div>
 
     <div class="text-center">
-        <h1 class="text-primary font-newsreader text-[25pt] font-[1000] leading-none">
+        <h1 class="text-primary font-newsreader text-[25pt] font-extrabold leading-normal pb-3">
             LETTER OF ACCEPTANCE
         </h1>
-        <div class="bg-primary mx-auto my-1 h-[2px] w-[200px]"></div>
-        <p class="font-newsreader mt-2 text-[12pt] tracking-[0.3em] text-gray-800">
+        <div class="bg-primary mx-auto mt-2 mb-3 h-[2px] w-[200px]"></div>
+        <p class="font-newsreader text-[12pt] tracking-[0.3em] text-gray-800">
             NO: {{ $record->created_at->format('Y') }}/CIB{{ sprintf('%03d', $record->journal->id) }}/LOA{{ sprintf('%03d', $record->id) }}
         </p>
     </div>
